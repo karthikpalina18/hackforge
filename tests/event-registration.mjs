@@ -167,6 +167,24 @@ try {
   assert.equal(optedOut.eventAnnouncements, false);
   assert.deepEqual(optedOut.announcements, []);
   console.log('Registration-scoped announcements and notification opt-out passed.');
+  const questionPath = path + '/questions';
+  assert.equal((await request(questionPath, { token: designer })).status, 403);
+  const question = await request(questionPath, {
+    method: 'POST', token: participant, payload: { question: 'When does check-in open?' }
+  });
+  assert.equal(question.status, 201);
+  const questionId = (await question.json()).id;
+  const answerPath = questionPath + '/' + questionId + '/answer';
+  const answer = token => request(answerPath, {
+    method: 'PUT', token, payload: { answer: 'At 8:30 local time.' }
+  });
+  assert.equal((await answer(participant)).status, 403);
+  assert.equal((await answer(organizer)).status, 204);
+  const questions = await (await request(questionPath, { token: participant })).json();
+  assert.equal(questions.items[0].answer, 'At 8:30 local time.');
+  assert.equal(questions.items[0].canRemove, true);
+  assert.equal((await request(questionPath + '/' + questionId, { method: 'DELETE', token: participant })).status, 204);
+  console.log('Event Q&A, registration-scoped access, and staff answers passed.');
   const messages = await readdir(mail);
   assert.equal(messages.length, 1);
   assert.match(await readFile(join(mail, messages[0]), 'utf8'), /Content-Type: image\/png/i);

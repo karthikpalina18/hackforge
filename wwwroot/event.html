@@ -32,6 +32,17 @@
             <ul id="teamDirectory"></ul>
         </section>
         <section id="publicSponsorPrizes" hidden><h2>Sponsor prizes</h2><ul></ul></section>
+        <section id="eventQuestions" hidden>
+            <h2>Event Q&amp;A</h2>
+            <form id="askQuestionForm">
+                <label>Ask the event staff<textarea name="question" required maxlength="600"></textarea></label>
+                <button>Post question</button>
+            </form>
+            <p id="questionsStatus" role="status"></p>
+            <ul id="questionList"></ul>
+            <button type="button" class="outline" id="latestQuestions">Latest questions</button>
+            <button type="button" class="outline" id="moreQuestions" hidden>Older questions</button>
+        </section>
     </article>
 </main>
 </body>

@@ -265,6 +265,42 @@ namespace HackForge.Data.Migrations
                     b.ToTable("EventOptions");
                 });
 
+            modelBuilder.Entity("HackForge.Models.EventQuestion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Answer")
+                        .IsRequired()
+                        .HasMaxLength(1500)
+                        .HasColumnType("nvarchar(1500)");
+
+                    b.Property<int>("AuthorId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("HackathonId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Question")
+                        .IsRequired()
+                        .HasMaxLength(600)
+                        .HasColumnType("nvarchar(600)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AuthorId");
+
+                    b.HasIndex("HackathonId", "Id");
+
+                    b.ToTable("EventQuestions");
+                });
+
             modelBuilder.Entity("HackForge.Models.EventWaitlistEntry", b =>
                 {
                     b.Property<int>("HackathonId")
@@ -876,6 +912,21 @@ namespace HackForge.Data.Migrations
                     b.HasOne("HackForge.Models.Hackathon", null)
                         .WithOne()
                         .HasForeignKey("HackForge.Models.EventOptions", "HackathonId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("HackForge.Models.EventQuestion", b =>
+                {
+                    b.HasOne("HackForge.Models.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HackForge.Models.Hackathon", null)
+                        .WithMany()
+                        .HasForeignKey("HackathonId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

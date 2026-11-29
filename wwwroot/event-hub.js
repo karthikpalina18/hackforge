@@ -98,6 +98,7 @@ async function load() {
         byId('hubContent').hidden = false;
         loadTeamDirectory(id);
         loadSponsorPrizeList(id);
+        loadEventQuestions(id);
         const gallery = await fetch(`/api/hackathons/${id}/projects`);
         if (!gallery.ok) throw new Error('Could not load projects.');
         projects = await gallery.json();
@@ -167,5 +168,94 @@ async function loadSponsorPrizeList(eventId) {
         section.hidden = false;
     } catch {
         // The event and gallery remain usable if the prize list is temporarily unavailable.
+    }
+}
+
+async function loadEventQuestions(eventId, before = null) {
+    const token = localStorage.getItem('hf_token');
+    if (!token) return;
+    const path = '/api/hackathons/' + encodeURIComponent(eventId) + '/questions';
+    const section = byId('eventQuestions');
+    const status = byId('questionsStatus');
+    const form = byId('askQuestionForm');
+
+    async function send(suffix = '', method = 'GET', body) {
+        const response = await fetch(path + suffix, {
+            method, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+            body: body === undefined ? undefined : JSON.stringify(body)
+        });
+        if (!response.ok) throw Error('Could not complete the request (' + response.status + ').');
+        return response.status === 204 ? null : response.json();
+    }
+
+    try {
+        const data = await send(before ? '?before=' + encodeURIComponent(before) : '');
+        section.hidden = false;
+        status.textContent = data.items.length ? '' : 'No questions yet.';
+        const list = byId('questionList');
+        list.replaceChildren();
+        for (const item of data.items) {
+            const row = node('li');
+            row.append(node('h3', item.question), node('p', item.answer || 'Awaiting a staff answer.'));
+            if (data.canAnswer) {
+                const answerForm = node('form');
+                const label = node('label', 'Staff answer');
+                const input = node('textarea');
+                input.required = true;
+                input.maxLength = 1500;
+                input.value = item.answer;
+                label.append(input);
+                const button = node('button', 'Save answer');
+                answerForm.append(label, button);
+                answerForm.onsubmit = async event => {
+                    event.preventDefault();
+                    button.disabled = true;
+                    try {
+                        await send('/' + item.id + '/answer', 'PUT', { answer: input.value });
+                        await loadEventQuestions(eventId, before);
+                    } catch (error) {
+                        status.textContent = error.message;
+                    } finally {
+                        button.disabled = false;
+                    }
+                };
+                row.append(answerForm);
+            }
+            if (item.canRemove) {
+                const remove = node('button', 'Remove question');
+                remove.className = 'outline';
+                remove.onclick = async () => {
+                    if (!confirm('Remove this question from the event?')) return;
+                    try {
+                        await send('/' + item.id, 'DELETE');
+                        await loadEventQuestions(eventId, before);
+                    } catch (error) {
+                        status.textContent = error.message;
+                    }
+                };
+                row.append(remove);
+            }
+            list.append(row);
+        }
+        const older = byId('moreQuestions');
+        older.hidden = !data.next;
+        older.onclick = () => loadEventQuestions(eventId, data.next);
+        byId('latestQuestions').onclick = () => loadEventQuestions(eventId);
+        form.onsubmit = async event => {
+            event.preventDefault();
+            const button = form.querySelector('button');
+            button.disabled = true;
+            try {
+                await send('', 'POST', { question: form.elements.question.value });
+                form.reset();
+                await loadEventQuestions(eventId);
+            } catch (error) {
+                status.textContent = error.message;
+            } finally {
+                button.disabled = false;
+            }
+        };
+    } catch (error) {
+        if (!section.hidden) status.textContent = error.message;
     }
 }

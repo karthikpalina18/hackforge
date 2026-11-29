@@ -27,6 +27,8 @@ public class HackForgeDbContext(DbContextOptions<HackForgeDbContext> options) : 
     public DbSet<RegistrationPolicy> RegistrationPolicies => Set<RegistrationPolicy>();
     public DbSet<RegistrationApplication> RegistrationApplications => Set<RegistrationApplication>();
 
+    public DbSet<EventQuestion> EventQuestions => Set<EventQuestion>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         b.Entity<RegistrationPolicy>().HasKey(x => x.HackathonId);
@@ -36,6 +38,9 @@ public class HackForgeDbContext(DbContextOptions<HackForgeDbContext> options) : 
         b.Entity<RegistrationApplication>().HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
         b.Entity<SponsorPrize>().HasOne<Hackathon>().WithMany().HasForeignKey(x => x.HackathonId);
         b.Entity<SponsorPrize>().HasOne(x => x.Project).WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<EventQuestion>().HasOne<Hackathon>().WithMany().HasForeignKey(x => x.HackathonId);
+        b.Entity<EventQuestion>().HasOne<AppUser>().WithMany().HasForeignKey(x => x.AuthorId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<EventQuestion>().HasIndex(x => new { x.HackathonId, x.Id });
         b.Entity<CoOrganizer>().HasKey(x => new { x.HackathonId, x.UserId });
         b.Entity<CoOrganizer>().HasOne<Hackathon>().WithMany().HasForeignKey(x => x.HackathonId);
         b.Entity<CoOrganizer>().HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
