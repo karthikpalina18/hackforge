@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Team results | HackForge</title>
+    <link rel="stylesheet" href="/styles.css">
+    <link rel="stylesheet" href="/team-results.css">
+    <script src="/vendor/qrcode.js" defer></script>
+    <script src="/team-results.js" defer></script>
+</head>
+<body>
+<header><a class="brand" href="/">HACK<span>FORGE</span></a><a id="eventRankings" class="button outline" href="/#leaderboard">Leaderboard</a></header>
+<main class="result-main">
+    <p id="resultStatus" role="status">Loading team results…</p>
+    <div id="teamResult" hidden>
+        <div class="result-overview">
+            <section>
+                <p class="eyebrow" id="eventName"></p>
+                <h1 id="teamName"></h1>
+                <p id="projectName"></p>
+                <p id="projectSummary"></p>
+                <dl class="result-stats">
+                    <div><dt>Rank</dt><dd id="teamRank"></dd></div>
+                    <div><dt>Weighted score</dt><dd id="teamScore"></dd></div>
+                    <div><dt>Evaluations</dt><dd id="teamEvaluations"></dd></div>
+                </dl>
+            </section>
+            <aside class="result-qr">
+                <h2>Team results QR</h2>
+                <img id="teamQr" width="192" height="192" alt="QR code linking to this team’s results and certificates">
+                <a id="downloadTeamQr" class="button" download>Download QR</a>
+            </aside>
+        </div>
+        <section class="result-members">
+            <h2>Participant certificates</h2>
+            <p>Choose a team member to view their HackForge certificate.</p>
+            <ul id="certificateLinks"></ul>
+        </section>
+    </div>
+    <section id="certificate" class="certificate" aria-labelledby="certificateTitle" hidden>
+        <div class="certificate-border">
+            <p class="eyebrow">HACKFORGE</p>
+            <h2 id="certificateTitle">Certificate of Participation</h2>
+            <p>Awarded to</p>
+            <p id="certificateMember" class="certificate-member"></p>
+            <p id="certificateAchievement"></p>
+            <p id="certificateDate"></p>
+            <a id="certificateVerify"></a>
+        </div>
+        <div class="certificate-actions">
+            <button id="certificatePrint">Print / Save as PDF</button>
+            <a id="certificateBack" class="button outline">Back to team</a>
+        </div>
+    </section>
+</main>
+</body>
+</html>

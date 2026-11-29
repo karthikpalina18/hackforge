@@ -1,0 +1,19 @@
+.staff-main { width: min(900px, 92%); margin: 44px auto 64px; }
+.staff-main [hidden] { display: none; }
+.staff-main h1 { font: 700 clamp(34px, 6vw, 54px) 'Space Grotesk', sans-serif; margin-bottom: 4px; }
+.staff-card { margin: 22px 0; padding: clamp(16px, 4vw, 32px); background: white; border: 1px solid var(--line); border-radius: 10px; }
+.staff-card h2 { margin-top: 0; }
+.staff-card form { display: grid; gap: 12px; max-width: 600px; }
+.staff-card form label { display: grid; gap: 5px; }
+.staff-card form > button { justify-self: start; }
+.staff-card ul { padding-left: 20px; }
+.staff-card li { margin: 8px 0; }
+.staff-card li button { margin-left: 10px; }
+#checkInCamera { max-width: 480px; }
+
+.judge-scorecards { display: grid; gap: 10px; margin-top: 18px; }
+.judge-scorecards details { border: 1px solid var(--line); padding: 12px 16px; border-radius: 6px; }
+.judge-scorecards summary { cursor: pointer; font-weight: 700; }
+.judge-scorecards input[type="number"] { width: min(100%, 160px); }
+#judgeEvent { display: block; margin-top: 6px; }
+.staff-card form .staff-check { display: flex; align-items: center; gap: 8px; } .staff-check input { width: auto; } #eventDetailsForm, #eventAnnouncementForm { margin-top: 1rem; }

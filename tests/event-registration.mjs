@@ -1,0 +1,98 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { setTimeout } from 'node:timers/promises';
+
+const directory = await mkdtemp(join(tmpdir(), 'hackforge-smoke-'));
+const password = randomBytes(24).toString('hex');
+const mail = join(directory, 'mail');
+const app = spawn('dotnet', ['bin/Debug/net10.0/HackForge.dll'], {
+  env: {
+    ...process.env,
+    ASPNETCORE_ENVIRONMENT: 'Development',
+    ASPNETCORE_URLS: 'http://127.0.0.1:0',
+    Demo__Enabled: 'true',
+    Demo__Password: password,
+    Demo__Database: join(directory, 'smoke.db'),
+    Jwt__Key: randomBytes(32).toString('hex'),
+    Mail__Mode: 'Pickup',
+    Mail__PickupDirectory: mail
+  }
+});
+let logs = '';
+app.stdout.on('data', chunk => { logs += chunk; });
+app.stderr.on('data', chunk => { logs += chunk; });
+
+try {
+  let baseUrl;
+  for (let attempt = 0; attempt < 120 && app.exitCode === null; attempt++) {
+    baseUrl = /Now listening on: (http:\/\/127\.0\.0\.1:\d+)/.exec(logs)?.[1];
+    if (baseUrl) break;
+    await setTimeout(250);
+  }
+  assert.ok(baseUrl, 'The isolated demo app must start');
+  const request = (path, { method = 'GET', token, payload } = {}) =>
+    fetch(baseUrl + '/api' + path, {
+      method,
+      headers: {
+        ...(token && { Authorization: 'Bearer ' + token }),
+        ...(payload && { 'Content-Type': 'application/json' })
+      },
+      body: payload && JSON.stringify(payload)
+    });
+  async function login(account) {
+    const response = await request('/auth/login', {
+      method: 'POST', payload: { email: account + '@hackforge.test', password }
+    });
+    assert.equal(response.status, 200);
+    return (await response.json()).token;
+  }
+  const organizer = await login('organizer');
+  const participant = await login('participant');
+  const designer = await login('designer');
+  const events = await (await request('/hackathons')).json();
+  const event = events.find(item => item.title === 'Climate Build Weekend');
+  assert.ok(event);
+  const path = '/hackathons/' + event.id;
+  const details = { mode: 'Hybrid', registrationCapacity: 1, teamSizeLimit: 1 };
+  assert.equal((await request(path + '/hub', { method: 'PUT', token: participant, payload: details })).status, 403);
+  assert.equal((await request(path + '/hub', { method: 'PUT', token: organizer, payload: details })).status, 200);
+  const hub = await (await request(path + '/hub')).json();
+  assert.equal(hub.options.mode, 'Hybrid');
+  assert.equal(hub.announcements[0].title, 'Check-in opens at 8:30');
+  const registration = await request(path + '/register', { method: 'POST', token: participant });
+  assert.equal(registration.status, 201);
+  assert.equal((await registration.json()).emailStatus, 'captured');
+  const qr = await request(path + '/pass/qr', { token: participant });
+  assert.equal(qr.status, 200);
+  assert.match(qr.headers.get('content-type'), /image\/png/);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const waitlist = await request(path + '/register', { method: 'POST', token: designer });
+    assert.equal(waitlist.status, 202);
+    assert.equal((await waitlist.json()).waitlisted, true);
+  }
+  const summary = await (await request(path + '/organizer-summary', { token: organizer })).json();
+  assert.equal(summary.registrations, 1);
+  assert.equal(summary.waitlisted, 1);
+  assert.equal((await request(path + '/attendance.csv', { token: participant })).status, 403);
+  const csv = await (await request(path + '/attendance.csv', { token: organizer })).text();
+  assert.match(csv, /participant@hackforge\.test/);
+  assert.doesNotMatch(csv, /designer@hackforge\.test/);
+  const messages = await readdir(mail);
+  assert.equal(messages.length, 1);
+  assert.match(await readFile(join(mail, messages[0]), 'utf8'), /Content-Type: image\/png/i);
+  console.log('Event hub, authorization, capacity, waitlist, QR ticket, captured email, and CSV passed.');
+} catch (error) {
+  console.error(logs.slice(-5000));
+  throw error;
+} finally {
+  if (app.exitCode === null && app.signalCode === null) {
+    const closed = new Promise(resolve => app.once('close', resolve));
+    app.kill();
+    await closed;
+  }
+  await rm(directory, { recursive: true, force: true });
+}

@@ -1,0 +1,12 @@
+.event-hub { width: min(100% - 2rem, 68rem); margin: 2rem auto 4rem; }
+.event-hub h1 { font: 700 clamp(2rem, 7vw, 4.2rem) 'Space Grotesk', sans-serif; margin: 0 0 1rem; }
+.event-hub h2 { font: 700 1.5rem 'Space Grotesk', sans-serif; }
+.event-hub p { line-height: 1.55; white-space: pre-wrap; }
+.event-hub dl { display: grid; grid-template-columns: minmax(7rem, auto) 1fr; gap: .6rem 1rem; width: fit-content; margin-block: 1.4rem; }
+.event-hub dt { font-weight: 700; }
+.event-hub dd { margin: 0; }
+.event-hub input { margin-top: .45rem; max-width: 35rem; }
+.hub-actions { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
+.hub-sections { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1rem; margin: 2rem 0; }
+.hub-sections section { border: 1px solid var(--line); border-radius: .6rem; background: white; padding: 1rem 1.25rem; }
+.hub-sections h2 { margin-top: 0; }

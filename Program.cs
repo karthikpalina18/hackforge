@@ -1,0 +1,147 @@
+using Microsoft.AspNetCore.DataProtection;
+using System.Security.Claims;
+using System.Threading.RateLimiting;
+using System.Text;
+using HackForge.Data;
+using HackForge.Models;
+using HackForge.Services;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+
+var builder = WebApplication.CreateBuilder(args);
+
+var configuration = builder.Configuration;
+var demo = builder.Environment.IsDevelopment() && configuration.GetValue<bool>("Demo:Enabled");
+
+if (demo)
+{
+    var demoFile = Path.GetFullPath(configuration["Demo:Database"] ?? "App_Data/hackforge-demo.db");
+    Directory.CreateDirectory(Path.GetDirectoryName(demoFile)!);
+    var sqlite = new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder { DataSource = demoFile };
+    builder.Services.AddDbContext<HackForgeDbContext>(options => options.UseSqlite(sqlite.ConnectionString));
+    builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider();
+    configuration["Jwt:Issuer"] = "HackForge.Demo";
+    configuration["Jwt:Audience"] = "HackForge.Demo";
+    configuration["Mail:Mode"] = "Pickup";
+}
+else
+{
+    var connectionString = configuration.GetConnectionString("DefaultConnection")
+        ?? throw new InvalidOperationException("Connection string 'DefaultConnection' was not found.");
+    builder.Services.AddDbContext<HackForgeDbContext>(options => options.UseSqlServer(connectionString));
+}
+
+builder.Services.AddHttpClient<GmailTicketSender>();
+builder.Services.AddScoped<PassMail>();
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("account-access", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(5), QueueLimit = 0 }));
+    options.AddPolicy("google-finish", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 12, Window = TimeSpan.FromMinutes(5), QueueLimit = 0 }));
+    options.AddPolicy("pass-mail", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anonymous",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 3,
+            Window = TimeSpan.FromMinutes(5),
+            QueueLimit = 0
+        }));
+});
+builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<PasswordHasher<AppUser>>();
+
+var jwtKey = builder.Configuration["Jwt:Key"]
+    ?? throw new InvalidOperationException("JWT key 'Jwt:Key' was not found.");
+var authentication = builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            ValidIssuer = builder.Configuration["Jwt:Issuer"],
+            ValidAudience = builder.Configuration["Jwt:Audience"],
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey))
+        };
+    });
+
+authentication.AddGoogleSignIn(configuration);
+
+builder.Services.AddControllers();
+builder.Services.AddOpenApi();
+
+var app = builder.Build();
+
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
+// Configure the HTTP request pipeline.
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+}
+
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<HackForgeDbContext>();
+    if (demo)
+    {
+        await db.Database.EnsureCreatedAsync();
+        // EnsureCreated leaves existing demo databases at their original schema.
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TABLE IF NOT EXISTS ProfileLinks (
+                UserId INTEGER NOT NULL PRIMARY KEY REFERENCES Users(Id) ON DELETE CASCADE,
+                GitHubUrl TEXT NOT NULL, LinkedInUrl TEXT NOT NULL, AvatarUrl TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS EventOptions (
+                HackathonId INTEGER NOT NULL PRIMARY KEY REFERENCES Hackathons(Id) ON DELETE CASCADE,
+                Mode TEXT NOT NULL, Tracks TEXT NOT NULL, Schedule TEXT NOT NULL, Rules TEXT NOT NULL,
+                Prizes TEXT NOT NULL, Faq TEXT NOT NULL, Sponsors TEXT NOT NULL,
+                RegistrationCapacity INTEGER, TeamSizeLimit INTEGER,
+                SubmissionDeadline TEXT, AllowLateSubmissions INTEGER NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS EventWaitlist (
+                HackathonId INTEGER NOT NULL REFERENCES Hackathons(Id) ON DELETE CASCADE,
+                UserId INTEGER NOT NULL REFERENCES Users(Id) ON DELETE RESTRICT,
+                JoinedAt TEXT NOT NULL, PRIMARY KEY (HackathonId, UserId)
+            );
+            CREATE INDEX IF NOT EXISTS IX_EventWaitlist_UserId ON EventWaitlist(UserId);
+            CREATE TABLE IF NOT EXISTS GoogleIdentities (
+                Subject TEXT NOT NULL PRIMARY KEY,
+                UserId INTEGER NOT NULL REFERENCES Users(Id) ON DELETE CASCADE
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS IX_GoogleIdentities_UserId ON GoogleIdentities(UserId);
+            CREATE TABLE IF NOT EXISTS CheckInVolunteers (
+                HackathonId INTEGER NOT NULL REFERENCES Hackathons(Id) ON DELETE CASCADE,
+                UserId INTEGER NOT NULL REFERENCES Users(Id) ON DELETE RESTRICT,
+                PRIMARY KEY (HackathonId, UserId)
+            );
+            CREATE INDEX IF NOT EXISTS IX_CheckInVolunteers_UserId ON CheckInVolunteers(UserId);
+            """);
+        var auth = scope.ServiceProvider.GetRequiredService<AuthService>();
+        var password = configuration["Demo:Password"]
+            ?? throw new InvalidOperationException("Set Demo:Password for the demo accounts.");
+        await DemoData.Seed(db, auth, password);
+        await DemoTournament.Seed(db, auth, password);
+    }
+    else
+    {
+        await db.Database.MigrateAsync();
+    }
+}
+
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseRateLimiter();
+
+app.MapControllers();
+
+app.Run();

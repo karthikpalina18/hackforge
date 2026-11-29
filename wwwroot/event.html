@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Hackathon | HackForge</title>
+    <link rel="stylesheet" href="/styles.css">
+    <link rel="stylesheet" href="/event-hub.css">
+    <script src="/event-hub.js" defer></script>
+</head>
+<body>
+<header><a class="brand" href="/">HACK<span>FORGE</span></a><a class="button outline" href="/#hackathons">All hackathons</a></header>
+<main class="event-hub">
+    <p id="hubStatus" role="status">Loading hackathon…</p>
+    <article id="hubContent" hidden>
+        <p class="eyebrow" id="hubCategory"></p>
+        <h1 id="hubTitle"></h1>
+        <p id="hubDescription"></p>
+        <dl id="hubFacts"></dl>
+        <div class="hub-actions"><a id="hubRankings" class="button outline">Leaderboard</a></div>
+        <div id="hubSections" class="hub-sections"></div>
+        <section>
+            <h2>Project gallery</h2>
+            <label for="hubSearch">Search projects by title, team, or description</label>
+            <input id="hubSearch" type="search">
+            <p id="galleryStatus" role="status">Loading projects…</p>
+            <div id="hubProjects" class="cards"></div>
+        </section>
+    </article>
+</main>
+</body>
+</html>

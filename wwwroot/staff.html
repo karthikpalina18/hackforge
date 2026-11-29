@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Event staff | HackForge</title>
+    <link rel="stylesheet" href="/styles.css">
+    <link rel="stylesheet" href="/staff.css">
+    <script src="/vendor/jsQR.js" defer></script>
+    <script src="/staff.js" defer></script>
+</head>
+<body>
+<header><a class="brand" href="/">HACK<span>FORGE</span></a><a class="button outline" href="/">Back to HackForge</a></header>
+<main class="staff-main">
+    <h1 id="staffTitle">Event staff</h1>
+    <p id="staffAccount"></p>
+    <p id="staffStatus" role="status"></p>
+    <section id="judgePanel" class="staff-card" hidden>
+        <h2>Assigned hackathons</h2>
+                <label for="judgeEvent">Hackathon to score</label>
+        <select id="judgeEvent"></select>
+        <div id="judgeScorecards" class="judge-scorecards"></div>
+        <p id="judgeStatus" role="status"></p>
+    </section>
+    <section id="createEvent" class="staff-card" hidden>
+        <h2>Create a hackathon</h2>
+        <form id="createEventForm">
+            <label>Title<input name="title" maxlength="160" required></label>
+            <label>Description<textarea name="description" maxlength="2000"></textarea></label>
+            <label>Location<input name="location" maxlength="120" value="Online" required></label>
+            <label>Category<input name="category" maxlength="80" value="Technology" required></label>
+            <label>Registration deadline<input name="registrationDeadline" type="datetime-local" required></label>
+            <label>Start date<input name="startDate" type="datetime-local" required></label>
+            <label>End date<input name="endDate" type="datetime-local" required></label>
+            <button>Create hackathon</button>
+        </form>
+        <p id="createStatus" role="status"></p>
+    </section>
+    <section id="volunteerPanel" class="staff-card" hidden>
+        <h2>Check-in volunteers</h2>
+        <form id="volunteerForm">
+            <label>Existing HackForge account email<input type="email" name="email" maxlength="180" required></label>
+            <button>Assign volunteer</button>
+        </form>
+        <p id="volunteerStatus" role="status"></p>
+        <ul id="volunteerList"></ul>
+    </section>
+<section id="checkInPanel" hidden class="staff-card" aria-labelledby="checkInTitle">
+
+  <h2 id="checkInTitle">Attendee check-in</h2>
+  <p id="checkInSummary" class="muted"></p>
+  <form id="checkInForm">
+    <label for="checkInEvent">Hackathon</label>
+    <select id="checkInEvent" required></select>
+    <label for="checkInCode">Pass code</label>
+    <input id="checkInCode" required maxlength="32" pattern="[0-9a-fA-F]{32}" autocomplete="off" spellcheck="false" placeholder="Paste the 32-character code">
+    <div class="hackathon-actions">
+      <button id="checkInSubmit">Check in</button>
+      <button type="button" class="outline" id="scanPass">Scan QR</button>
+    </div>
+  </form>
+  <video id="checkInCamera" autoplay muted playsinline hidden></video>
+  <p id="checkInStatus" role="status"></p>
+</section>
+
+        <section id="manageEvent" class="staff-card" hidden>
+        <h2>Event setup and attendance</h2>
+        <p id="eventReport" role="status"></p>
+        <div class="hackathon-actions">
+            <a class="button outline" id="viewEventPage">View public event</a>
+            <button type="button" class="outline" id="exportAttendance">Download attendance CSV</button>
+        </div>
+        <form id="eventDetailsForm">
+            <label>Event format<select name="mode"><option>Online</option><option>In person</option><option>Hybrid</option></select></label>
+            <label>Schedule<textarea name="schedule" maxlength="4000"></textarea></label>
+            <label>Tracks<textarea name="tracks" maxlength="2000"></textarea></label>
+            <label>Rules<textarea name="rules" maxlength="4000"></textarea></label>
+            <label>Prizes<textarea name="prizes" maxlength="2000"></textarea></label>
+            <label>FAQ<textarea name="faq" maxlength="4000"></textarea></label>
+            <label>Sponsors<textarea name="sponsors" maxlength="2000"></textarea></label>
+            <label>Registration capacity<input name="registrationCapacity" type="number" min="1" max="100000" placeholder="Unlimited"></label>
+            <label>Maximum team size<input name="teamSizeLimit" type="number" min="1" max="100" placeholder="Unlimited"></label>
+            <label>Submission deadline<input name="submissionDeadline" type="datetime-local"></label>
+            <label class="staff-check"><input name="allowLateSubmissions" type="checkbox"> Allow late submissions</label>
+            <button>Save event details</button>
+        </form>
+        <p id="eventDetailsStatus" role="status"></p>
+        <h3>Publish an announcement</h3>
+        <form id="eventAnnouncementForm">
+            <label>Title<input name="title" maxlength="160" required></label>
+            <label>Announcement<textarea name="content" maxlength="2500" required></textarea></label>
+            <button>Publish announcement</button>
+        </form>
+        <p id="announcementStatus" role="status"></p>
+    </section>
+    <section id="judgingAdminPanel" class="staff-card" hidden>
+        <h2>Judges and scoring rubric</h2>
+        <form id="assignJudgeForm">
+            <label>Judge’s existing HackForge account email<input type="email" name="email" required maxlength="180"></label>
+            <button>Assign judge</button>
+        </form>
+        <p id="assignJudgeStatus" role="status"></p>
+        <h3>Scoring criteria</h3>
+        <ul id="rubricList"></ul>
+        <form id="addCriterionForm">
+            <label>Criterion<input name="name" required maxlength="100"></label>
+            <label>Maximum marks<input name="maxScore" type="number" min="1" max="100" value="10" required></label>
+            <label>Weight (%)<input name="weight" type="number" min="0.01" max="100" step="0.01" required></label>
+            <button>Add scoring criterion</button>
+        </form>
+        <p id="rubricStatus" role="status"></p>
+    </section>
+</main>
+</body>
+</html>

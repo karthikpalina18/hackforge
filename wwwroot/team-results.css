@@ -1,0 +1,32 @@
+.result-main { width: min(1100px, 90%); margin: 48px auto 72px; }
+.result-main [hidden] { display: none; }
+.result-overview {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 280px);
+    gap: 36px; align-items: start;
+}
+.result-overview h1 { font: 700 clamp(34px, 6vw, 64px)/1.05 'Space Grotesk', sans-serif; margin: 0 0 10px; }
+#projectName { margin: 0; font-size: 22px; font-weight: 700; }
+#projectSummary { color: #50544c; line-height: 1.6; }
+.result-stats { display: flex; flex-wrap: wrap; gap: 12px; margin: 24px 0; }
+.result-stats div { background: white; padding: 14px 20px; border: 1px solid var(--line); border-radius: 8px; }
+.result-stats dt { font-size: 13px; }
+.result-stats dd { margin: 3px 0 0; font: 700 26px 'Space Grotesk', sans-serif; }
+.result-qr { background: white; border: 1px solid var(--line); border-radius: 10px; text-align: center; padding: 16px; }
+.result-qr h2 { font-size: 17px; margin: 0; }
+.result-qr img { display: block; margin: 6px auto; max-width: 100%; height: auto; }
+.result-members { border-top: 1px solid var(--line); margin-top: 36px; }
+#certificateLinks { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; padding: 0; list-style: none; }
+#certificateLinks a { display: block; }
+.certificate { margin: 30px auto 0; max-width: 870px; text-align: center; }
+.certificate-border { background: #fff; border: 6px double #536a20; padding: clamp(20px, 7vw, 58px); }
+.certificate h2 { font: 700 clamp(22px, 5vw, 44px) 'Space Grotesk', sans-serif; margin: 12px 0 24px; }
+.certificate-member { font: 700 clamp(26px, 5vw, 42px) 'Space Grotesk', sans-serif; margin: 10px 0 18px; color: #45591d; overflow-wrap: anywhere; }
+#certificateVerify { color: #45591d; font-size: 12px; overflow-wrap: anywhere; }
+.certificate-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+@media (max-width: 700px) { .result-overview { grid-template-columns: 1fr; } }
+@media print {
+    body { background: white; }
+    body > header, #resultStatus, #teamResult, .certificate-actions { display: none !important; }
+    .result-main { width: 100%; margin: 0; }
+    .certificate { width: 100%; margin: 0; break-inside: avoid; }
+}

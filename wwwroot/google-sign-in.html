@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>Google sign-in | HackForge</title>
+    <link rel="stylesheet" href="/styles.css">
+    <link rel="stylesheet" href="/staff.css">
+    <script src="/google-sign-in.js" defer></script>
+</head>
+<body>
+<header><a class="brand" href="/">HACK<span>FORGE</span></a></header>
+<main class="staff-main">
+    <section class="staff-card">
+        <h1>Google sign-in</h1>
+        <p id="googleStatus" role="status">Finishing sign-in…</p>
+        <form id="linkGoogle" hidden>
+            <label for="linkPassword">Existing HackForge password</label>
+            <input id="linkPassword" type="password" autocomplete="current-password" required maxlength="1024">
+            <button>Link and sign in</button>
+        </form>
+        <p><a href="/">Return to HackForge</a></p>
+    </section>
+</main>
+</body>
+</html>

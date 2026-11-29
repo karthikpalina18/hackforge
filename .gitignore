@@ -1,0 +1,11 @@
+bin/
+obj/
+App_Data/
+*.user
+*.db
+*.eml
+*.pfx
+*.mdf
+*.ldf
+client_secret*.json
+secrets.json
