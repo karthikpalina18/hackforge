@@ -37,7 +37,7 @@ function renderTeam(event, team, project, result, rank, teamUrl) {
     getElement('projectName').textContent = project.title;
     getElement('projectSummary').textContent = project.description;
     getElement('teamRank').textContent = '#' + rank;
-    getElement('teamScore').textContent = Number(result.score).toFixed(2);
+    getElement('teamScore').textContent = Number(result.score).toFixed(2) + '%';
     getElement('teamEvaluations').textContent = String(result.judges);
 
     const qr = qrcode(0, 'M');

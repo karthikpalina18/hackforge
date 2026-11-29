@@ -446,6 +446,7 @@ async function loadStaff() {
     try {
         const user = await request('/users/me');
         const canManage = ['Organizer', 'Administrator'].includes(user.role);
+        if (user.role === 'Administrator') showAuditPanel();
         byId('staffTitle').textContent = canManage ? 'Admin panel' : user.role === 'Judge' ? 'Judge workspace' : 'Volunteer check-in';
         byId('staffAccount').textContent = `${user.name} · ${user.role}`;
         byId('createEvent').hidden = !canManage;
@@ -529,3 +530,33 @@ loadStaff();
             checkInStatus.textContent = 'Could not open the camera. Paste the pass code instead.';
         }
     }
+
+async function loadAudit(before = null) {
+    const status = byId('auditStatus');
+    const older = byId('auditOlder');
+    const refresh = byId('auditRefresh');
+    older.disabled = refresh.disabled = true;
+    status.textContent = 'Loading audit log…';
+    try {
+        const data = await request('/admin/audit' + (before ? '?before=' + encodeURIComponent(before) : ''));
+        byId('auditEntries').replaceChildren(...data.entries.map(entry => {
+            const row = document.createElement('li');
+            const date = new Date(entry.occurredAt.endsWith('Z') ? entry.occurredAt : entry.occurredAt + 'Z');
+            row.textContent = `${date.toLocaleString()} · Account ${entry.actorId} · ${entry.action}`;
+            return row;
+        }));
+        status.textContent = data.entries.length ? '' : 'No actions recorded yet.';
+        older.hidden = !data.next;
+        older.onclick = () => loadAudit(data.next);
+    } catch (error) {
+        status.textContent = error.message;
+    } finally {
+        older.disabled = refresh.disabled = false;
+    }
+}
+
+function showAuditPanel() {
+    byId('auditPanel').hidden = false;
+    byId('auditRefresh').onclick = () => loadAudit();
+    loadAudit();
+}

@@ -177,7 +177,7 @@ async function loadLeaderboard() {
                 <span>${esc(row.project)} <small>· ${esc(row.team)} · ${row.judges} ${row.judges === 1 ? 'evaluation' : 'evaluations'}</small>
                     ${eventEnded ? `<a class="rank-share" href="/team-results.html?event=${encodeURIComponent(id)}&amp;project=${encodeURIComponent(row.id)}">Team QR &amp; certificates</a>` : ''}
                 </span>
-                <strong>${Number(row.score).toFixed(2)}</strong>
+                <strong>${Number(row.score).toFixed(2)}%</strong>
             </div>`;
         }).join('');
     } catch {

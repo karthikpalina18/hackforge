@@ -133,6 +133,11 @@ using (var scope = app.Services.CreateScope())
         }
         // EnsureCreated leaves existing demo databases at their original schema.
         await db.Database.ExecuteSqlRawAsync("""
+            CREATE TABLE IF NOT EXISTS AuditEntries (
+                Id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                ActorId INTEGER NOT NULL, Action TEXT NOT NULL, Route TEXT NOT NULL,
+                StatusCode INTEGER NOT NULL, OccurredAt TEXT NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS TeamPosts (
                 Id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
                 TeamId INTEGER NOT NULL REFERENCES Teams(Id) ON DELETE CASCADE,
@@ -182,9 +187,11 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
+app.UseExceptionHandler(error => error.Run(context => Results.Problem().ExecuteAsync(context)));
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
+app.UseMiddleware<OperationsMiddleware>();
 
 app.MapControllers();
 

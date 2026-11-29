@@ -56,6 +56,22 @@ try {
   const events = await (await request('/hackathons')).json();
   const event = events.find(item => item.title === 'Climate Build Weekend');
   assert.ok(event);
+  const readiness = await fetch(baseUrl + '/health/ready');
+  assert.equal(readiness.status, 200);
+  assert.equal((await readiness.json()).status, 'ready');
+  assert.equal((await fetch(baseUrl + '/health/live')).status, 200);
+  assert.equal((await request('/admin/audit')).status, 401);
+  assert.equal((await request('/admin/audit', { token: organizer })).status, 403);
+
+  const mobilityEvent = events.find(item => item.title === 'City Mobility Sprint');
+  const mobilityRankings = await (await request('/hackathons/' + mobilityEvent.id + '/leaderboard')).json();
+  assert.equal(mobilityRankings[0].score, 90);
+  assert.equal(mobilityRankings[0].judges, 1);
+  const showcase = events.find(item => item.title === 'Civic Tech Showcase');
+  const showcaseRankings = await (await request('/hackathons/' + showcase.id + '/leaderboard')).json();
+  assert.equal(showcaseRankings.length, 10);
+  assert.ok(showcaseRankings.every(result => result.judges === 2 && result.score >= 55 && result.score <= 100));
+  console.log('Health checks, restricted audit access, and normalized judging passed.');
   const path = '/hackathons/' + event.id;
   const details = { mode: 'Hybrid', registrationCapacity: 1, teamSizeLimit: 1 };
   assert.equal((await request(path + '/hub', { method: 'PUT', token: participant, payload: details })).status, 403);

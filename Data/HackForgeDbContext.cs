@@ -18,6 +18,8 @@ public class HackForgeDbContext(DbContextOptions<HackForgeDbContext> options) : 
 
     public DbSet<TeamPost> TeamPosts => Set<TeamPost>();
 
+    public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         b.Entity<TeamPost>().HasOne<Team>().WithMany().HasForeignKey(x => x.TeamId);

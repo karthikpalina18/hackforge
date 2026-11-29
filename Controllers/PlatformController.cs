@@ -1,3 +1,4 @@
+using HackForge.Services;
 using System.Security.Claims;
 using HackForge.Data; using HackForge.Models; using Microsoft.AspNetCore.Authorization; using Microsoft.AspNetCore.Mvc; using Microsoft.EntityFrameworkCore;
 namespace HackForge.Controllers;
@@ -133,7 +134,42 @@ public class PlatformController(HackForgeDbContext db):ControllerBase
  [HttpPost("hackathons/{id}/judges"),Authorize(Roles="Organizer,Administrator")] public async Task<IActionResult> AssignJudge(int id,JudgeAssignDto d){if(!await CanManageEvent(id))return Forbid();var email=d.Email?.Trim().ToLowerInvariant();var user=d.UserId.HasValue?await db.Users.FindAsync(d.UserId.Value):await db.Users.SingleOrDefaultAsync(x=>x.Email==email);if(user==null)return NotFound(new{message="No HackForge account matches that judge."});if(user.Role is not ("Participant" or "Judge"))return Conflict(new{message="Assign a participant or an existing judge."});if(!await db.Judges.AnyAsync(x=>x.HackathonId==id&&x.UserId==user.Id))db.Judges.Add(new Judge{HackathonId=id,UserId=user.Id});user.Role="Judge";await db.SaveChangesAsync();return Ok(new{message="Judge assigned. The user role is now Judge."});}
  public record JudgingDto(string Feedback,Dictionary<int,decimal> Scores);
  [HttpPost("projects/{id}/judgings"),Authorize(Roles="Judge,Administrator")] public async Task<IActionResult> JudgeProject(int id,JudgingDto d){var p=await db.Projects.Include(x=>x.Team).FirstOrDefaultAsync(x=>x.Id==id);if(p==null)return NotFound();if(await db.TeamMembers.AnyAsync(x=>x.TeamId==p.TeamId&&x.UserId==Me))return Forbid();var j=await db.Judges.FirstOrDefaultAsync(x=>x.UserId==Me&&x.HackathonId==p.Team!.HackathonId);if(j==null&&!User.IsInRole("Administrator"))return Forbid();var criteria=await db.Criteria.Where(x=>x.HackathonId==p.Team!.HackathonId).ToListAsync();if(criteria.Count==0||criteria.Any(c=>!d.Scores.ContainsKey(c.Id)||d.Scores[c.Id]<0||d.Scores[c.Id]>c.MaxScore))return BadRequest(new{message="Provide a valid score for every criterion."});var record=new Judging{ProjectId=id,JudgeId=j?.Id??0,Feedback=d.Feedback};foreach(var c in criteria)record.Scores.Add(new Score{CriteriaId=c.Id,Value=d.Scores[c.Id]});db.Judgings.Add(record);await db.SaveChangesAsync();return Ok(new{message="Evaluation saved."});}
- [HttpGet("hackathons/{id}/leaderboard")] public async Task<IActionResult> Leaderboard(int id){var rows=await db.Projects.Include(p=>p.Team).ThenInclude(t=>t!.Hackathon).Include(p=>p.Team).ThenInclude(t=>t!.Members).Include(p=>p.Team).ThenInclude(t=>t!.Hackathon).Where(p=>p.Team!.HackathonId==id&&p.Status=="Submitted").ToListAsync();var scores=await db.Scores.Include(s=>s.Criteria).Include(s=>s.Judging).ToListAsync();return Ok(rows.Select(p=>{var ss=scores.Where(s=>s.Judging!.ProjectId==p.Id).ToList();var total=ss.Sum(s=>s.Value*s.Criteria!.Weight);return new{id=p.Id,project=p.Title,teamId=p.TeamId,team=p.Team!.Name,members=p.Team.Members.Select(m=>m.UserId),score=total,judges=ss.Select(s=>s.JudgingId).Distinct().Count()};}).OrderByDescending(x=>x.score));}
+ [HttpGet("hackathons/{id}/leaderboard")]
+ public async Task<IActionResult> Leaderboard(int id, CancellationToken cancellation)
+ {
+     if (!await db.Hackathons.AnyAsync(x => x.Id == id && x.IsPublished, cancellation))
+         return NotFound();
+
+     var projects = await db.Projects.AsNoTracking().Include(x => x.Team).ThenInclude(x => x!.Members)
+         .Where(x => x.Team!.HackathonId == id && x.Status == "Submitted").ToListAsync(cancellation);
+     var rubric = await db.Criteria.AsNoTracking().Where(x => x.HackathonId == id && x.MaxScore > 0 && x.Weight > 0)
+         .ToListAsync(cancellation);
+     var assignments = await db.Judges.Where(x => x.HackathonId == id)
+         .ToDictionaryAsync(x => x.Id, x => x.UserId, cancellation);
+     var reviews = await db.Judgings.AsNoTracking().Include(x => x.Scores)
+         .Where(x => db.Projects.Any(p => p.Id == x.ProjectId && p.Team!.HackathonId == id && p.Status == "Submitted"))
+         .ToListAsync(cancellation);
+     var reviewsByProject = reviews.ToLookup(x => x.ProjectId);
+
+     var results = projects.Select(project =>
+     {
+         var memberIds = project.Team!.Members.Select(x => x.UserId).ToHashSet();
+         var judgeScores = reviewsByProject[project.Id]
+             .Where(x => assignments.TryGetValue(x.JudgeId, out var userId) && !memberIds.Contains(userId))
+             .GroupBy(x => assignments[x.JudgeId])
+             .Select(x => x.MaxBy(review => review.Id)!)
+             .Select(x => RubricScore.Percentage(rubric, x.Scores.ToDictionary(score => score.CriteriaId, score => score.Value)))
+             .OfType<decimal>().ToArray();
+
+         return new
+         {
+             id = project.Id, project = project.Title, teamId = project.TeamId, team = project.Team.Name,
+             members = memberIds, score = judgeScores.Length == 0 ? 0m : Math.Round(judgeScores.Average(), 2),
+             judges = judgeScores.Length
+         };
+     }).OrderByDescending(x => x.judges > 0).ThenByDescending(x => x.score).ThenBy(x => x.id);
+     return Ok(results);
+ }
  public record AnnouncementDto(string Title,string Content);
  [HttpGet("hackathons/{id}/announcements")] public async Task<IActionResult> Announcements(int id)=>Ok(await db.Announcements.Where(x=>x.HackathonId==id).OrderByDescending(x=>x.CreatedAt).ToListAsync());
  [HttpPost("hackathons/{id}/announcements"),Authorize(Roles="Organizer,Administrator")] public async Task<IActionResult> AddAnnouncement(int id,AnnouncementDto d){if(!await CanManageEvent(id))return Forbid();var a=new Announcement{HackathonId=id,AuthorId=Me,Title=d.Title,Content=d.Content};db.Announcements.Add(a);await db.SaveChangesAsync();return Ok(a);}
