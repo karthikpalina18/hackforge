@@ -98,6 +98,25 @@ try {
     assert.ok(link, 'Account email should contain the requested link');
     return link[1];
   }
+  const createdTeam = await request('/teams', {
+    method: 'POST', token: participant, payload: { name: 'Smoke Team', hackathonId: event.id }
+  });
+  assert.equal(createdTeam.status, 200);
+  const teamId = (await createdTeam.json()).id;
+  const discussion = '/teams/' + teamId + '/discussion';
+  assert.equal((await request(discussion, { token: designer })).status, 403);
+  assert.equal((await request(discussion, {
+    method: 'POST', token: participant, payload: { resourceUrl: 'javascript:alert(1)' }
+  })).status, 400);
+  const posted = await request(discussion, {
+    method: 'POST', token: participant, payload: { body: 'A planning note', resourceUrl: 'https://example.com/notes' }
+  });
+  assert.equal(posted.status, 201);
+  const postId = (await posted.json()).id;
+  assert.equal((await (await request(discussion, { token: participant })).json()).posts[0].body, 'A planning note');
+  assert.equal((await request(discussion + '/' + postId, { method: 'DELETE', token: designer })).status, 403);
+  assert.equal((await request(discussion + '/' + postId, { method: 'DELETE', token: participant })).status, 204);
+  console.log('Team discussion, resource validation, and access control passed.');
   const verifyToken = await findLink('verify', messages);
   assert.equal((await request('/account/verify', { method: 'POST', payload: { token: verifyToken } })).status, 200);
   assert.equal((await (await request('/account/status', { token: participant })).json()).emailVerified, true);

@@ -133,6 +133,14 @@ using (var scope = app.Services.CreateScope())
         }
         // EnsureCreated leaves existing demo databases at their original schema.
         await db.Database.ExecuteSqlRawAsync("""
+            CREATE TABLE IF NOT EXISTS TeamPosts (
+                Id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                TeamId INTEGER NOT NULL REFERENCES Teams(Id) ON DELETE CASCADE,
+                AuthorId INTEGER NOT NULL REFERENCES Users(Id) ON DELETE RESTRICT,
+                Body TEXT NOT NULL, ResourceUrl TEXT NOT NULL, CreatedAt TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS IX_TeamPosts_TeamId_Id ON TeamPosts(TeamId, Id);
+            CREATE INDEX IF NOT EXISTS IX_TeamPosts_AuthorId ON TeamPosts(AuthorId);
             CREATE TABLE IF NOT EXISTS ProfileLinks (
                 UserId INTEGER NOT NULL PRIMARY KEY REFERENCES Users(Id) ON DELETE CASCADE,
                 GitHubUrl TEXT NOT NULL, LinkedInUrl TEXT NOT NULL, AvatarUrl TEXT NOT NULL

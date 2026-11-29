@@ -331,6 +331,11 @@ async function openMyTeams() {
                 });
                 section.append(form);
             }
+            const discussion = document.createElement('button');
+            discussion.className = 'outline';
+            discussion.textContent = 'Team discussion';
+            discussion.addEventListener('click', () => openTeamDiscussion(team));
+            section.append(discussion);
             list.append(section);
         }
     } catch (error) {
@@ -455,6 +460,99 @@ async function openAccountSecurity() {
             }
         });
         box.append(button);
+    } catch (error) {
+        status.textContent = error.message;
+    }
+}
+
+async function openTeamDiscussion(team, before = '') {
+    const box = document.getElementById('dashForm');
+    box.innerHTML = `<section class="dash-form">
+        <button type="button" id="backToTeams" class="outline">Back to my teams</button>
+        <h3>Team discussion</h3>
+        <p id="discussionStatus" role="status">Loading messages…</p>
+        <div id="discussionPosts"></div>
+        <button type="button" id="olderPosts" class="outline" hidden>Older messages</button>
+        <button type="button" id="refreshPosts" class="outline">Latest messages</button>
+        <form id="discussionForm">
+            <label>Message<textarea name="body" maxlength="1600"></textarea></label>
+            <label>Shared resource URL <input type="url" name="resourceUrl" maxlength="500" placeholder="https://"></label>
+            <button>Post to team</button>
+        </form>
+    </section>`;
+    const section = box.firstElementChild;
+    const heading = section.querySelector('h3');
+    heading.textContent = team.name + ' discussion';
+    const status = section.querySelector('#discussionStatus');
+    section.querySelector('#backToTeams').addEventListener('click', openMyTeams);
+    section.querySelector('#refreshPosts').addEventListener('click', () => openTeamDiscussion(team));
+    const path = '/teams/' + team.id + '/discussion';
+    const form = section.querySelector('#discussionForm');
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        const submit = form.querySelector('button');
+        submit.disabled = true;
+        try {
+            await request(path, {
+                method: 'POST',
+                body: JSON.stringify({
+                    body: form.elements.body.value,
+                    resourceUrl: form.elements.resourceUrl.value
+                })
+            });
+            if (section.isConnected) await openTeamDiscussion(team);
+        } catch (error) {
+            status.textContent = error.message;
+        } finally {
+            submit.disabled = false;
+        }
+    });
+
+    try {
+        const result = await request(path + (before ? '?before=' + encodeURIComponent(before) : ''));
+        const posts = section.querySelector('#discussionPosts');
+        status.textContent = result.posts.length ? '' : 'No messages yet.';
+        for (const item of result.posts) {
+            const article = document.createElement('article');
+            const byline = document.createElement('strong');
+            byline.textContent = item.author;
+            article.append(byline);
+            if (item.body) {
+                const body = document.createElement('p');
+                body.textContent = item.body;
+                article.append(body);
+            }
+            if (item.resourceUrl.startsWith('https://')) {
+                const link = document.createElement('a');
+                link.href = item.resourceUrl;
+                link.target = '_blank';
+                link.rel = 'noreferrer';
+                link.textContent = 'Open shared resource';
+                article.append(link);
+            }
+            if (item.mine || team.role === 'Leader') {
+                const remove = document.createElement('button');
+                remove.className = 'outline';
+                remove.textContent = 'Remove message';
+                remove.addEventListener('click', async () => {
+                    if (!confirm('Remove this message from your team discussion?')) return;
+                    try {
+                        await request(path + '/' + item.id, { method: 'DELETE' });
+                        if (section.isConnected) await openTeamDiscussion(team, before);
+                    } catch (error) {
+                        status.textContent = error.message;
+                    }
+                });
+                article.append(document.createTextNode(' '), remove);
+            }
+            posts.append(article, document.createElement('hr'));
+        }
+
+        if (result.next) {
+            const older = section.querySelector('#olderPosts');
+            older.hidden = false;
+            older.addEventListener('click', () => openTeamDiscussion(team, result.next));
+        }
     } catch (error) {
         status.textContent = error.message;
     }
