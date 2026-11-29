@@ -358,6 +358,11 @@ async function openMyTeams() {
                     }
                 });
                 section.append(share);
+                const joinRequests = document.createElement('button');
+                joinRequests.className = 'outline';
+                joinRequests.textContent = 'Review join requests';
+                joinRequests.onclick = () => showJoinRequests(team);
+                section.append(joinRequests);
             }
             const discussion = document.createElement('button');
             discussion.className = 'outline';
@@ -674,3 +679,40 @@ function showTeamInvite() {
 }
 showTeamInvite();
 window.addEventListener('hashchange', showTeamInvite);
+
+async function showJoinRequests(team) {
+    const container = document.getElementById('dashForm');
+    container.innerHTML = '<section class="dash-form"><h3>Join requests</h3><p role="status">Loading requests…</p><ul></ul><button type="button" class="outline">Back to teams</button></section>';
+    const section = container.firstElementChild;
+    const status = section.querySelector('[role="status"]');
+    section.querySelector('button').onclick = openMyTeams;
+    const path = '/teams/' + team.id + '/join-requests';
+    try {
+        const rows = await request(path);
+        status.textContent = rows.length ? '' : 'No pending join requests.';
+        for (const item of rows) {
+            const row = document.createElement('li');
+            row.textContent = item.name + ' ';
+            for (const approve of [true, false]) {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'outline';
+                button.textContent = approve ? 'Approve' : 'Decline';
+                button.onclick = async () => {
+                    button.disabled = true;
+                    try {
+                        await request(path + '/' + item.id, { method: 'PUT', body: JSON.stringify({ approve }) });
+                        if (section.isConnected) await showJoinRequests(team);
+                    } catch (error) {
+                        status.textContent = error.message;
+                        button.disabled = false;
+                    }
+                };
+                row.append(button);
+            }
+            section.querySelector('ul').append(row);
+        }
+    } catch (error) {
+        status.textContent = error.message;
+    }
+}

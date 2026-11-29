@@ -206,6 +206,29 @@ try {
   assert.equal((await acceptInvite(linkToken)).status, 200);
   assert.equal((await acceptInvite(linkToken)).status, 200);
   console.log('Signed team links, tampering, capacity, and repeat acceptance passed.');
+  const newcomerResponse = await request('/auth/register', {
+    method: 'POST', payload: { fullName: 'New Teammate', email: 'new-teammate@hackforge.test', password }
+  });
+  assert.equal(newcomerResponse.status, 200);
+  const newcomer = (await newcomerResponse.json()).token;
+  const joinRequests = '/teams/' + teamId + '/join-requests';
+  const sent = await request(joinRequests, { method: 'POST', token: newcomer });
+  assert.equal(sent.status, 201);
+  const joinRequestId = (await sent.json()).id;
+  const duplicate = await request(joinRequests, { method: 'POST', token: newcomer });
+  assert.equal(duplicate.status, 200);
+  assert.equal((await duplicate.json()).id, joinRequestId);
+  assert.equal((await request(joinRequests, { token: designer })).status, 403);
+  assert.equal((await (await request(joinRequests, { token: participant })).json())[0].name, 'New Teammate');
+  const approveRequest = token => request(joinRequests + '/' + joinRequestId, {
+    method: 'PUT', token, payload: { approve: true }
+  });
+  assert.equal((await approveRequest(designer)).status, 403);
+  assert.equal((await approveRequest(participant)).status, 409);
+  assert.equal((await request(path + '/hub', { method: 'PUT', token: organizer, payload: { ...details, teamSizeLimit: 3 } })).status, 200);
+  assert.equal((await approveRequest(participant)).status, 204);
+  assert.equal((await (await request('/users/me/teams', { token: newcomer })).json())[0].id, teamId);
+  console.log('Team join requests, capacity, duplicate submissions, and leader approval passed.');
   const verifyToken = await findLink('verify', messages);
   assert.equal((await request('/account/verify', { method: 'POST', payload: { token: verifyToken } })).status, 200);
   assert.equal((await (await request('/account/status', { token: participant })).json()).emailVerified, true);

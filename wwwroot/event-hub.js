@@ -96,6 +96,7 @@ async function load() {
         }
         hubStatus.hidden = true;
         byId('hubContent').hidden = false;
+        loadTeamDirectory(id);
         const gallery = await fetch(`/api/hackathons/${id}/projects`);
         if (!gallery.ok) throw new Error('Could not load projects.');
         projects = await gallery.json();
@@ -108,3 +109,41 @@ async function load() {
 }
 
 load();
+
+async function loadTeamDirectory(eventId) {
+    const status = byId('teamDirectoryStatus');
+    try {
+        const result = await fetch('/api/hackathons/' + encodeURIComponent(eventId) + '/teams');
+        if (!result.ok) throw new Error('Could not load teams.');
+        const teams = await result.json();
+        const token = localStorage.getItem('hf_token');
+        const list = byId('teamDirectory');
+        status.textContent = teams.length ? '' : 'No teams yet.';
+        for (const team of teams) {
+            const row = node('li');
+            row.append(node('strong', team.name), node('span', ' · ' + team.members.length + ' members '));
+            if (token) {
+                const ask = node('button', 'Request to join');
+                ask.className = 'outline';
+                ask.onclick = async () => {
+                    ask.disabled = true;
+                    try {
+                        const response = await fetch('/api/teams/' + team.id + '/join-requests', {
+                            method: 'POST', headers: { Authorization: 'Bearer ' + token }
+                        });
+                        const data = await response.json().catch(() => ({}));
+                        if (!response.ok) throw new Error(data.message || 'Sign in as a participant to request to join.');
+                        status.textContent = 'Request sent to ' + team.name + '.';
+                    } catch (error) {
+                        status.textContent = error.message;
+                        ask.disabled = false;
+                    }
+                };
+                row.append(ask);
+            }
+            list.append(row);
+        }
+    } catch (error) {
+        status.textContent = error.message;
+    }
+}
