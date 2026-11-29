@@ -9,7 +9,7 @@ namespace HackForge.Services;
 public class GmailTicketSender(HttpClient client, IConfiguration configuration)
 {
     public async Task Send(MailAddress from, MailAddress to, string subject, string text, string html,
-        byte[] qr, string contentId, string fileName, CancellationToken cancellation)
+        byte[]? qr, string? contentId, string? fileName, CancellationToken cancellation)
     {
         var options = configuration.GetSection("Mail:Gmail");
         string Required(string key) => options[key] is { Length: > 0 } value
@@ -43,7 +43,7 @@ public class GmailTicketSender(HttpClient client, IConfiguration configuration)
         Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
     internal static byte[] BuildMime(MailAddress from, MailAddress to, string subject, string text, string html,
-        byte[] qr, string contentId, string fileName)
+        byte[]? qr, string? contentId, string? fileName)
     {
         var mixed = "mixed-" + Guid.NewGuid().ToString("N");
         var alternative = "alternative-" + Guid.NewGuid().ToString("N");
@@ -82,6 +82,11 @@ public class GmailTicketSender(HttpClient client, IConfiguration configuration)
         }
         if (subjectLength > 0) WriteSubjectPart();
         Line("MIME-Version: 1.0");
+        if (qr is null)
+        {
+            Part("text/plain; charset=UTF-8", Encoding.UTF8.GetBytes(text));
+            return Encoding.UTF8.GetBytes(message.ToString());
+        }
         Line($"Content-Type: multipart/mixed; boundary=\"{mixed}\"");
         Line();
         Line("--" + mixed);

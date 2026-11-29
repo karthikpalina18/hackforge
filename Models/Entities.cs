@@ -7,6 +7,8 @@ public class AppUser
     public int Id { get; set; }
     [MaxLength(120)] public string FullName { get; set; } = "";
     [MaxLength(180)] public string Email { get; set; } = "";
+    public DateTime? EmailVerifiedAt { get; set; }
+    public int SessionVersion { get; set; }
     public string PasswordHash { get; set; } = "";
     [MaxLength(30)] public string Role { get; set; } = "Participant";
     [MaxLength(500)] public string Bio { get; set; } = "";

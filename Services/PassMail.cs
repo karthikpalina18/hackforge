@@ -17,6 +17,25 @@ public class PassMail(IConfiguration configuration, GmailTicketSender gmail)
         return qr.GetGraphic(8);
     }
 
+    public async Task<string> SendText(string recipient, string subject, string body, CancellationToken cancellation)
+    {
+        var options = configuration.GetSection("Mail");
+        var mode = options["Mode"];
+        if (mode is not ("Pickup" or "Smtp" or "Gmail")) return "disabled";
+        var from = options["From"] ?? (mode == "Pickup" ? "passes@hackforge.test" :
+            throw new InvalidOperationException("Mail:From is required for live delivery."));
+        using var message = new MailMessage(new MailAddress(from, "HackForge"), new MailAddress(recipient))
+        {
+            Subject = subject, SubjectEncoding = Encoding.UTF8, Body = body, BodyEncoding = Encoding.UTF8
+        };
+        if (mode == "Gmail")
+        {
+            await gmail.Send(message.From!, message.To[0], subject, body, "", null, null, null, cancellation);
+            return "sent";
+        }
+        return await DeliverSmtp(message, options, mode, cancellation);
+    }
+
     public async Task<string> Send(string recipient, Hackathon hackathon, string code, CancellationToken cancellation)
     {
         var options = configuration.GetSection("Mail");
@@ -88,6 +107,12 @@ public class PassMail(IConfiguration configuration, GmailTicketSender gmail)
         message.AlternateViews.Add(html);
         message.Attachments.Add(new Attachment(new MemoryStream(png), fileName, "image/png"));
 
+        return await DeliverSmtp(message, options, mode, cancellation);
+    }
+
+    private static async Task<string> DeliverSmtp(MailMessage message, IConfigurationSection options, string mode,
+        CancellationToken cancellation)
+    {
         using var client = new SmtpClient();
         if (mode == "Pickup")
         {

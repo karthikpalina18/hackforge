@@ -85,6 +85,34 @@ try {
   assert.equal(messages.length, 1);
   assert.match(await readFile(join(mail, messages[0]), 'utf8'), /Content-Type: image\/png/i);
   console.log('Event hub, authorization, capacity, waitlist, QR ticket, captured email, and CSV passed.');
+  assert.equal((await request('/account/request-verification', { method: 'POST', token: participant })).status, 200);
+  async function findLink(purpose, existingFiles) {
+    const files = (await readdir(mail)).filter(file => !existingFiles.includes(file));
+    assert.equal(files.length, 1);
+    const mime = await readFile(join(mail, files[0]), 'utf8');
+    const chunks = mime.split(/\r?\n\r?\n/);
+    const plaintext = chunks.slice(1).join('\n\n').replace(/=\r?\n/g, '').replaceAll('=3D', '=');
+    const decoded = /Content-Transfer-Encoding: base64/i.test(chunks[0])
+      ? Buffer.from(plaintext, 'base64').toString('utf8') : plaintext;
+    const link = new RegExp('account\\.html#' + purpose + '=([\\w.-]+)').exec(decoded);
+    assert.ok(link, 'Account email should contain the requested link');
+    return link[1];
+  }
+  const verifyToken = await findLink('verify', messages);
+  assert.equal((await request('/account/verify', { method: 'POST', payload: { token: verifyToken } })).status, 200);
+  assert.equal((await (await request('/account/status', { token: participant })).json()).emailVerified, true);
+  const beforeReset = await readdir(mail);
+  assert.equal((await request('/account/request-reset', { method: 'POST', payload: { email: 'participant@hackforge.test' } })).status, 200);
+  const resetToken = await findLink('reset', beforeReset);
+  const reset = { method: 'POST', payload: { token: resetToken, password: randomBytes(24).toString('hex') } };
+  assert.equal((await request('/account/reset', reset)).status, 200);
+  assert.equal((await request('/account/reset', reset)).status, 400);
+  assert.equal((await request('/account/status', { token: participant })).status, 401);
+  const newLogin = await request('/auth/login', {
+    method: 'POST', payload: { email: 'participant@hackforge.test', password: reset.payload.password }
+  });
+  assert.equal(newLogin.status, 200);
+  console.log('Verification email, password reset, one-time use, and session revocation passed.');
 } catch (error) {
   console.error(logs.slice(-5000));
   throw error;

@@ -187,7 +187,7 @@ async function loadLeaderboard() {
     }
 }
 async function createTeam(hackathonId){if(!token){showAuth('login');return}const name=prompt('Choose a team name');if(!name)return;try{const t=await request('/teams',{method:'POST',body:JSON.stringify({name,hackathonId})});toast('Team created: '+t.name);loadStats()}catch(e){toast(e.message)}}
-async function loadDashboard(){if(!token)return;let box=document.getElementById('dashboard');if(!box){box=document.createElement('section');box.id='dashboard';box.className='dashboard';document.querySelector('main').prepend(box)}box.innerHTML=`<p class="eyebrow">YOUR WORKSPACE</p><h2 tabindex="-1" style="font:600 30px 'Space Grotesk'">Welcome back, ${esc(currentUser.name)}</h2><div class="dash-actions"><button onclick="profileForm()">Edit profile</button><button class="outline" onclick="openProfileLinks()">Profile links</button><button onclick="openSkills()">My skills</button><button onclick="openPasses()">My passes</button><a class="button outline" href="/staff.html">${currentUser.role === 'Judge' ? 'Judge workspace' : canHostHackathons() ? 'Admin panel' : 'Volunteer check-in'}</a><button onclick="loadMatches()">Find teammates</button><button onclick="projectForm()">Team projects</button><button class="outline" onclick="openMyTeams()">My teams</button><button class="outline" onclick="showInvites()">Invitations</button>${['Organizer','Administrator'].includes(currentUser.role)?'<button onclick="hostHackathon()">Create hackathon</button>':''}</div><div id="dashForm"></div><div id="dashInfo" class="muted" style="margin-top:15px"></div>`;try{const d=await request('/dashboard');document.getElementById('dashInfo').textContent=`${d.myTeams} team memberships · ${d.pendingInvitations} pending invitations · ${d.projects} projects`;loadStats()}catch(e){}}
+async function loadDashboard(){if(!token)return;let box=document.getElementById('dashboard');if(!box){box=document.createElement('section');box.id='dashboard';box.className='dashboard';document.querySelector('main').prepend(box)}box.innerHTML=`<p class="eyebrow">YOUR WORKSPACE</p><h2 tabindex="-1" style="font:600 30px 'Space Grotesk'">Welcome back, ${esc(currentUser.name)}</h2><div class="dash-actions"><button onclick="profileForm()">Edit profile</button><button class="outline" onclick="openProfileLinks()">Profile links</button><button class="outline" onclick="openAccountSecurity()">Account security</button><button onclick="openSkills()">My skills</button><button onclick="openPasses()">My passes</button><a class="button outline" href="/staff.html">${currentUser.role === 'Judge' ? 'Judge workspace' : canHostHackathons() ? 'Admin panel' : 'Volunteer check-in'}</a><button onclick="loadMatches()">Find teammates</button><button onclick="projectForm()">Team projects</button><button class="outline" onclick="openMyTeams()">My teams</button><button class="outline" onclick="showInvites()">Invitations</button>${['Organizer','Administrator'].includes(currentUser.role)?'<button onclick="hostHackathon()">Create hackathon</button>':''}</div><div id="dashForm"></div><div id="dashInfo" class="muted" style="margin-top:15px"></div>`;try{const d=await request('/dashboard');document.getElementById('dashInfo').textContent=`${d.myTeams} team memberships · ${d.pendingInvitations} pending invitations · ${d.projects} projects`;loadStats()}catch(e){}}
 function profileForm(){document.getElementById('dashForm').innerHTML=`<form class="dash-form" onsubmit="saveProfile(event)"><h3>Participant profile</h3><label>Short bio</label><textarea id="bio" placeholder="What do you like building?"></textarea><label>Preferred role</label><input id="preferredRole" placeholder="Backend developer, designer…"><label>Interests</label><input id="interests" placeholder="AI, web, robotics…"><button>Save profile</button></form>`;request('/users/me').then(u=>{bio.value=u.bio||'';preferredRole.value=u.preferredRole||'';interests.value=u.interests||''}).catch(e=>toast(e.message))}
 async function saveProfile(e){e.preventDefault();try{await request('/users/me',{method:'PUT',body:JSON.stringify({bio:bio.value,preferredRole:preferredRole.value,interests:interests.value})});toast('Profile saved')}catch(e){toast(e.message)}}
 async function showInvites(){try{const a=await request('/invitations/me');document.getElementById('dashForm').innerHTML=a.map(x=>`<div class="dash-form"><b>${esc(x.team)}</b><p>Team invitation</p><button onclick="respondInvite(${x.id},true)">Accept</button> <button class="outline" onclick="respondInvite(${x.id},false)">Decline</button></div>`).join('')||'<p class="muted">No pending invitations.</p>'}catch(e){toast(e.message)}}
@@ -430,5 +430,32 @@ async function openProfileLinks() {
         }
     } catch (error) {
         toast(error.message);
+    }
+}
+
+async function openAccountSecurity() {
+    const box = document.getElementById('dashForm');
+    box.innerHTML = '<h3>Account security</h3><p role="status">Loading email status…</p>';
+    const status = box.querySelector('[role="status"]');
+    try {
+        const account = await request('/account/status');
+        status.textContent = account.emailVerified ? 'Email verified.' : 'Your email is awaiting verification.';
+        if (account.emailVerified) return;
+        const button = document.createElement('button');
+        button.textContent = 'Email me a verification link';
+        button.addEventListener('click', async () => {
+            button.disabled = true;
+            try {
+                const response = await request('/account/request-verification', { method: 'POST' });
+                status.textContent = response.message;
+            } catch (error) {
+                status.textContent = error.message;
+            } finally {
+                button.disabled = false;
+            }
+        });
+        box.append(button);
+    } catch (error) {
+        status.textContent = error.message;
     }
 }

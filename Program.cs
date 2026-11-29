@@ -35,6 +35,7 @@ else
 
 builder.Services.AddHttpClient<GmailTicketSender>();
 builder.Services.AddScoped<PassMail>();
+builder.Services.AddScoped<AccountLinks>();
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -61,6 +62,23 @@ var jwtKey = builder.Configuration["Jwt:Key"]
 var authentication = builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async context =>
+            {
+                var principal = context.Principal;
+                var db = context.HttpContext.RequestServices.GetRequiredService<HackForgeDbContext>();
+                if (!int.TryParse(principal?.FindFirstValue(ClaimTypes.NameIdentifier), out var id))
+                {
+                    context.Fail("Invalid account.");
+                    return;
+                }
+                var version = await db.Users.Where(x => x.Id == id).Select(x => (int?)x.SessionVersion)
+                    .SingleOrDefaultAsync(context.HttpContext.RequestAborted);
+                if (version is null || (principal!.FindFirstValue("hf_session") ?? "0") != version.Value.ToString())
+                    context.Fail("Session expired.");
+            }
+        };
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
@@ -95,6 +113,24 @@ using (var scope = app.Services.CreateScope())
     if (demo)
     {
         await db.Database.EnsureCreatedAsync();
+        var connection = db.Database.GetDbConnection();
+        await db.Database.OpenConnectionAsync();
+        try
+        {
+            await using var command = connection.CreateCommand();
+            command.CommandText = "SELECT name FROM pragma_table_info('Users')";
+            var columns = new HashSet<string>();
+            await using (var reader = await command.ExecuteReaderAsync())
+                while (await reader.ReadAsync()) columns.Add(reader.GetString(0));
+            if (!columns.Contains("EmailVerifiedAt"))
+                await db.Database.ExecuteSqlRawAsync("ALTER TABLE Users ADD COLUMN EmailVerifiedAt TEXT");
+            if (!columns.Contains("SessionVersion"))
+                await db.Database.ExecuteSqlRawAsync("ALTER TABLE Users ADD COLUMN SessionVersion INTEGER NOT NULL DEFAULT 0");
+        }
+        finally
+        {
+            await db.Database.CloseConnectionAsync();
+        }
         // EnsureCreated leaves existing demo databases at their original schema.
         await db.Database.ExecuteSqlRawAsync("""
             CREATE TABLE IF NOT EXISTS ProfileLinks (
