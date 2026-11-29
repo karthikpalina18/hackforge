@@ -550,6 +550,51 @@ namespace HackForge.Data.Migrations
                     b.ToTable("Registrations");
                 });
 
+            modelBuilder.Entity("HackForge.Models.RegistrationApplication", b =>
+                {
+                    b.Property<int>("HackathonId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Answers")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("nvarchar(12)");
+
+                    b.HasKey("HackathonId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("RegistrationApplications");
+                });
+
+            modelBuilder.Entity("HackForge.Models.RegistrationPolicy", b =>
+                {
+                    b.Property<int>("HackathonId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Questions")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<bool>("RequiresApproval")
+                        .HasColumnType("bit");
+
+                    b.HasKey("HackathonId");
+
+                    b.ToTable("RegistrationPolicies");
+                });
+
             modelBuilder.Entity("HackForge.Models.Score", b =>
                 {
                     b.Property<int>("Id")
@@ -920,6 +965,32 @@ namespace HackForge.Data.Migrations
                     b.Navigation("Hackathon");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("HackForge.Models.RegistrationApplication", b =>
+                {
+                    b.HasOne("HackForge.Models.Hackathon", null)
+                        .WithMany()
+                        .HasForeignKey("HackathonId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("HackForge.Models.AppUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("HackForge.Models.RegistrationPolicy", b =>
+                {
+                    b.HasOne("HackForge.Models.Hackathon", null)
+                        .WithOne()
+                        .HasForeignKey("HackForge.Models.RegistrationPolicy", "HackathonId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("HackForge.Models.Score", b =>

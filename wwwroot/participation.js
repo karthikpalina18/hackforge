@@ -114,6 +114,30 @@ function clearPasses() {
         }
     }
 
+    async function collectRegistrationAnswers(policy) {
+        if (!policy.questions.length && !policy.requiresApproval) return [];
+        const dialog = document.getElementById('registrationDialog');
+        const fields = dialog.querySelector('#registrationQuestions');
+        fields.replaceChildren(...policy.questions.map(question => {
+            const label = document.createElement('label');
+            label.textContent = question;
+            const answer = document.createElement('textarea');
+            answer.required = true;
+            answer.maxLength = 700;
+            label.append(answer);
+            return label;
+        }));
+        dialog.querySelector('p').textContent = policy.requiresApproval
+            ? 'Your QR ticket will be issued after an organizer approves your application.' : '';
+        dialog.querySelector('#submitRegistration').textContent = policy.requiresApproval ? 'Submit application' : 'Register';
+        dialog.returnValue = '';
+        return new Promise(resolve => {
+            dialog.addEventListener('close', () => resolve(dialog.returnValue === 'submit'
+                ? Array.from(fields.querySelectorAll('textarea'), input => input.value) : null), { once: true });
+            dialog.showModal();
+        });
+    }
+
     async function register(id, button) {
         if (!token) {
             showAuth('login');
@@ -122,9 +146,14 @@ function clearPasses() {
         const accountToken = token;
         button.disabled = true;
         try {
-            const result = await request(`/hackathons/${id}/register`, { method: 'POST' });
+            const policy = await request(`/hackathons/${id}/registration-form`);
+            const answers = await collectRegistrationAnswers(policy);
+            if (answers === null || token !== accountToken) return;
+            const result = await request(`/hackathons/${id}/register`, {
+                method: 'POST', body: JSON.stringify({ answers })
+            });
             if (token !== accountToken) return;
-            if (result.waitlisted) {
+            if (result.waitlisted || result.pending) {
                 toast(result.message);
                 return;
             }

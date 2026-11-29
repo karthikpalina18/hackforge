@@ -281,6 +281,32 @@ try {
   });
   assert.equal(newLogin.status, 200);
   console.log('Verification email, password reset, one-time use, and session revocation passed.');
+  const approvalEvent = events.find(item => item.title === 'Accessible by Design');
+  const approvalPath = '/hackathons/' + approvalEvent.id;
+  const registrationPolicy = {
+    method: 'PUT', token: organizer,
+    payload: { questions: 'How would you contribute?\nWhat do you want to learn?', requiresApproval: true }
+  };
+  assert.equal((await request(approvalPath + '/registration-form', registrationPolicy)).status, 204);
+  const publicForm = await (await request(approvalPath + '/registration-form')).json();
+  assert.equal(publicForm.questions.length, 2);
+  const application = { method: 'POST', token: designer, payload: { answers: ['Product design', 'Accessibility testing'] } };
+  assert.equal((await request(approvalPath + '/register', { ...application, payload: { answers: [] } })).status, 400);
+  const submitted = await request(approvalPath + '/register', application);
+  assert.equal(submitted.status, 202);
+  assert.equal((await submitted.json()).pending, true);
+  assert.equal((await request(approvalPath + '/pass/qr', { token: designer })).status, 404);
+  assert.equal((await request(approvalPath + '/applications', { token: designer })).status, 403);
+  const applications = await (await request(approvalPath + '/applications', { token: organizer })).json();
+  assert.equal(applications.rows[0].answers[0].value, 'Product design');
+  const decision = { method: 'PUT', token: organizer, payload: { approve: true } };
+  const decisionPath = approvalPath + '/applications/' + applications.rows[0].userId;
+  const approved = await request(decisionPath, decision);
+  assert.equal(approved.status, 200);
+  assert.equal((await approved.json()).emailStatus, 'captured');
+  assert.equal((await request(approvalPath + '/pass/qr', { token: designer })).status, 200);
+  assert.equal((await request(decisionPath, decision)).status, 409);
+  console.log('Custom registration, private applications, approvals, and approved QR tickets passed.');
 } catch (error) {
   console.error(logs.slice(-5000));
   throw error;

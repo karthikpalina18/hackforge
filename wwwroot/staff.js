@@ -94,6 +94,7 @@ async function loadManageEvent() {
     byId('assignJudgeForm').hidden = !event?.canDelegate;
     loadCoOrganizers(event);
     loadSponsorPrizes(event);
+    loadRegistrationForm(event);
     panel.hidden = !event?.canManage;
     if (panel.hidden) return;
     eventDetailsForm.reset();
@@ -682,6 +683,84 @@ async function loadSponsorPrizes(event) {
             }
             list.append(row);
         }
+    } catch (error) {
+        if (selectedEvent()?.id === event.id) status.textContent = error.message;
+    }
+}
+
+async function loadRegistrationForm(event, after = 0) {
+    const panel = byId('registrationFormPanel');
+    panel.hidden = !event?.canManage;
+    if (panel.hidden) return;
+    const path = '/hackathons/' + event.id;
+    const status = byId('registrationFormStatus');
+    const list = byId('registrationApplications');
+    const form = byId('registrationSettings');
+    const more = byId('moreApplications');
+    status.textContent = 'Loading registration form…';
+    more.hidden = true;
+
+    form.onsubmit = async action => {
+        action.preventDefault();
+        try {
+            await request(path + '/registration-form', 'PUT', {
+                questions: form.elements.questions.value, requiresApproval: form.elements.requiresApproval.checked
+            });
+            if (selectedEvent()?.id === event.id) {
+                await loadRegistrationForm(event);
+                status.textContent = 'Registration form saved.';
+            }
+        } catch (error) {
+            status.textContent = error.message;
+        }
+    };
+
+    try {
+        const [policy, applications] = await Promise.all([
+            request(path + '/registration-form'), request(path + '/applications?after=' + after)
+        ]);
+        if (selectedEvent()?.id !== event.id) return;
+        form.elements.questions.value = policy.questions.join('\n');
+        form.elements.requiresApproval.checked = policy.requiresApproval;
+        list.replaceChildren();
+        status.textContent = applications.rows.length ? '' : 'No applications yet.';
+        for (const application of applications.rows) {
+            const row = document.createElement('li');
+            const name = document.createElement('strong');
+            name.textContent = application.fullName + ' · ' + application.status;
+            row.append(name);
+            for (const answer of application.answers || []) {
+                const text = document.createElement('p');
+                text.textContent = answer.question + ' — ' + answer.value;
+                row.append(text);
+            }
+            if (application.status === 'Pending') {
+                for (const approve of [true, false]) {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'outline';
+                    button.textContent = approve ? 'Approve and issue ticket' : 'Decline';
+                    button.onclick = async () => {
+                        button.disabled = true;
+                        try {
+                            const result = await request(path + '/applications/' + application.userId, 'PUT', { approve });
+                            if (selectedEvent()?.id !== event.id) return;
+                            await loadRegistrationForm(event, after);
+                            status.textContent = result.status === 'Declined' ? 'Application declined.' :
+                                result.emailStatus === 'sent' ? 'Approved and ticket emailed.' :
+                                    'Approved. The ticket is available in My passes.';
+                        } catch (error) {
+                            status.textContent = error.message;
+                            button.disabled = false;
+                        }
+                    };
+                    row.append(button);
+                }
+            }
+            list.append(row);
+        }
+        more.hidden = !applications.next;
+        more.onclick = () => loadRegistrationForm(event, applications.next);
     } catch (error) {
         if (selectedEvent()?.id === event.id) status.textContent = error.message;
     }

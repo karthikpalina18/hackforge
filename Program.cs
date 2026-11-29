@@ -157,6 +157,17 @@ using (var scope = app.Services.CreateScope())
         }
         // EnsureCreated leaves existing demo databases at their original schema.
         await db.Database.ExecuteSqlRawAsync("""
+            CREATE TABLE IF NOT EXISTS RegistrationPolicies (
+                HackathonId INTEGER NOT NULL PRIMARY KEY REFERENCES Hackathons(Id) ON DELETE CASCADE,
+                Questions TEXT NOT NULL, RequiresApproval INTEGER NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS RegistrationApplications (
+                HackathonId INTEGER NOT NULL REFERENCES Hackathons(Id) ON DELETE CASCADE,
+                UserId INTEGER NOT NULL REFERENCES Users(Id) ON DELETE RESTRICT,
+                Answers TEXT NOT NULL, Status TEXT NOT NULL, CreatedAt TEXT NOT NULL,
+                PRIMARY KEY (HackathonId, UserId)
+            );
+            CREATE INDEX IF NOT EXISTS IX_RegistrationApplications_UserId ON RegistrationApplications(UserId);
             CREATE TABLE IF NOT EXISTS SponsorPrizes (
                 Id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
                 HackathonId INTEGER NOT NULL REFERENCES Hackathons(Id) ON DELETE CASCADE,

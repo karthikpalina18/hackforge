@@ -24,8 +24,16 @@ public class HackForgeDbContext(DbContextOptions<HackForgeDbContext> options) : 
 
     public DbSet<SponsorPrize> SponsorPrizes => Set<SponsorPrize>();
 
+    public DbSet<RegistrationPolicy> RegistrationPolicies => Set<RegistrationPolicy>();
+    public DbSet<RegistrationApplication> RegistrationApplications => Set<RegistrationApplication>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
+        b.Entity<RegistrationPolicy>().HasKey(x => x.HackathonId);
+        b.Entity<RegistrationPolicy>().HasOne<Hackathon>().WithOne().HasForeignKey<RegistrationPolicy>(x => x.HackathonId);
+        b.Entity<RegistrationApplication>().HasKey(x => new { x.HackathonId, x.UserId });
+        b.Entity<RegistrationApplication>().HasOne<Hackathon>().WithMany().HasForeignKey(x => x.HackathonId);
+        b.Entity<RegistrationApplication>().HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
         b.Entity<SponsorPrize>().HasOne<Hackathon>().WithMany().HasForeignKey(x => x.HackathonId);
         b.Entity<SponsorPrize>().HasOne(x => x.Project).WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Restrict);
         b.Entity<CoOrganizer>().HasKey(x => new { x.HackathonId, x.UserId });

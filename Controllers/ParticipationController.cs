@@ -1,3 +1,5 @@
+using System.Text.Json;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using System.Security.Cryptography;
@@ -30,8 +32,11 @@ public class ParticipationController(HackForgeDbContext db, PassMail mail, ILogg
         return Ok(rows);
     }
 
+    public record FormInput(string[]? Answers);
+    public record Answer(string Question, string Value);
+
     [HttpPost("hackathons/{id:int}/register")]
-    public async Task<IActionResult> Register(int id, CancellationToken cancellation)
+    public async Task<IActionResult> Register(int id, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] FormInput? input, CancellationToken cancellation)
     {
         var userId = UserId;
         Hackathon? hackathon;
@@ -46,20 +51,47 @@ public class ParticipationController(HackForgeDbContext db, PassMail mail, ILogg
             if (hackathon.RegistrationDeadline < DateTime.UtcNow)
                 return Conflict(new { message = "Registration is closed." });
 
+            var policy = await db.RegistrationPolicies.FindAsync([id], cancellation);
+            var application = await db.RegistrationApplications.FindAsync([id, userId], cancellation);
+            if (application?.Status == "Pending")
+                return StatusCode(202, new { pending = true, message = "Your application is awaiting organizer review." });
+            if (application?.Status == "Declined")
+                return Conflict(new { message = "Your application was declined." });
+
+            var questions = policy?.QuestionList() ?? [];
+            var answers = input?.Answers ?? [];
+            if (answers.Length != questions.Length || answers.Any(answer => string.IsNullOrWhiteSpace(answer) || answer.Length > 700))
+                return BadRequest(new { message = "Answer every registration question using at most 700 characters." });
+            if (questions.Length != 0 || policy?.RequiresApproval == true)
+            {
+                application ??= new RegistrationApplication { HackathonId = id, UserId = userId };
+                if (db.Entry(application).State == EntityState.Detached) db.RegistrationApplications.Add(application);
+                application.Answers = JsonSerializer.Serialize(questions.Zip(answers, (q, a) => new Answer(q, a.Trim())));
+                application.Status = policy?.RequiresApproval == true ? "Pending" : "Approved";
+
+                if (application.Status == "Pending")
+                {
+                    await db.SaveChangesAsync(cancellation);
+                    await transaction.CommitAsync(cancellation);
+                    return StatusCode(202, new { pending = true, message = "Your application is awaiting organizer review." });
+                }
+            }
             var options = await db.EventOptions.FindAsync([id], cancellation);
             var existingWaitlist = await db.EventWaitlist.FindAsync([id, userId], cancellation);
             if (options?.RegistrationCapacity is int capacity &&
                 await db.Registrations.CountAsync(x => x.HackathonId == id, cancellation) >= capacity)
             {
+                if (application is not null) application.Status = "Waitlisted";
                 if (existingWaitlist is null)
                 {
                     db.EventWaitlist.Add(new EventWaitlistEntry { HackathonId = id, UserId = userId, JoinedAt = DateTime.UtcNow });
-                    await db.SaveChangesAsync(cancellation);
                 }
+                await db.SaveChangesAsync(cancellation);
                 await transaction.CommitAsync(cancellation);
                 return StatusCode(202, new { waitlisted = true, message = "This event is full. You are on its waitlist." });
             }
 
+            if (application is not null) application.Status = "Approved";
             if (existingWaitlist is not null) db.EventWaitlist.Remove(existingWaitlist);
             pass = new Registration
             {
@@ -80,6 +112,98 @@ public class ParticipationController(HackForgeDbContext db, PassMail mail, ILogg
         return StatusCode(201, new { created = true, emailStatus });
     }
 
+    public record PolicyInput([MaxLength(1000)] string? Questions, bool RequiresApproval);
+    public record ApplicationDecision(bool Approve);
+
+    [AllowAnonymous, HttpGet("hackathons/{id:int}/registration-form")]
+    public async Task<IActionResult> Form(int id, CancellationToken cancellation)
+    {
+        if (!await db.Hackathons.AnyAsync(x => x.Id == id && x.IsPublished, cancellation)) return NotFound();
+        var policy = await db.RegistrationPolicies.FindAsync([id], cancellation);
+        return Ok(new { questions = policy?.QuestionList() ?? [], requiresApproval = policy?.RequiresApproval ?? false });
+    }
+
+    [HttpPut("hackathons/{id:int}/registration-form")]
+    public async Task<IActionResult> SaveForm(int id, PolicyInput input, CancellationToken cancellation)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellation);
+        if (!await CanManageRegistration(id, cancellation)) return Forbid();
+        var questions = (input.Questions ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (questions.Length > 5 || questions.Any(x => x.Length > 180))
+            return BadRequest(new { message = "Enter up to five questions, each on its own line and at most 180 characters." });
+        var policy = await db.RegistrationPolicies.FindAsync([id], cancellation);
+        if (policy is null)
+        {
+            policy = new RegistrationPolicy { HackathonId = id };
+            db.RegistrationPolicies.Add(policy);
+        }
+        policy.Questions = string.Join('\n', questions);
+        policy.RequiresApproval = input.RequiresApproval;
+        await db.SaveChangesAsync(cancellation);
+        await transaction.CommitAsync(cancellation);
+        return NoContent();
+    }
+
+    [HttpGet("hackathons/{id:int}/applications")]
+    public async Task<IActionResult> Applications(int id, [FromQuery] int after, CancellationToken cancellation)
+    {
+        if (!await CanManageRegistration(id, cancellation)) return Forbid();
+        Response.Headers.CacheControl = "no-store";
+        var items = await db.RegistrationApplications.Where(x => x.HackathonId == id && x.UserId > after)
+            .OrderBy(x => x.UserId).Take(51)
+            .Select(x => new { x.UserId, x.User.FullName, x.Status, x.Answers }).ToListAsync(cancellation);
+        return Ok(new
+        {
+            rows = items.Take(50).Select(x => new { x.UserId, x.FullName, x.Status, answers = JsonSerializer.Deserialize<Answer[]>(x.Answers) }),
+            next = items.Count > 50 ? (int?)items[49].UserId : null
+        });
+    }
+
+    [HttpPut("hackathons/{id:int}/applications/{applicant:int}")]
+    public async Task<IActionResult> Decide(int id, int applicant, ApplicationDecision input, CancellationToken cancellation)
+    {
+        string? code = null;
+        Hackathon? hackathon;
+        await using (var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellation))
+        {
+            if (!await CanManageRegistration(id, cancellation)) return Forbid();
+            var application = await db.RegistrationApplications.FindAsync([id, applicant], cancellation);
+            if (application is null) return NotFound();
+            if (application.Status != "Pending") return Conflict(new { message = "This application is no longer pending." });
+            hackathon = await db.Hackathons.FindAsync([id], cancellation);
+            if (input.Approve)
+            {
+                if (hackathon!.EndDate <= DateTime.UtcNow)
+                    return Conflict(new { message = "This event has ended." });
+                var options = await db.EventOptions.FindAsync([id], cancellation);
+                if (options?.RegistrationCapacity is int capacity &&
+                    await db.Registrations.CountAsync(x => x.HackathonId == id, cancellation) >= capacity)
+                    return Conflict(new { message = "This event is full." });
+
+                code = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+                db.Registrations.Add(new Registration { HackathonId = id, UserId = applicant, Code = code, RegisteredAt = DateTime.UtcNow });
+                var waitlist = await db.EventWaitlist.FindAsync([id, applicant], cancellation);
+                if (waitlist is not null) db.EventWaitlist.Remove(waitlist);
+            }
+            application.Status = input.Approve ? "Approved" : "Declined";
+            await db.SaveChangesAsync(cancellation);
+            await transaction.CommitAsync(cancellation);
+        }
+        if (code is null) return Ok(new { status = "Declined" });
+
+        var recipient = await db.Users.Where(x => x.Id == applicant).Select(x => x.Email).SingleAsync(cancellation);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(12));
+        var emailStatus = await SendPass(recipient, hackathon!, code, timeout.Token);
+        return Ok(new { status = "Approved", emailStatus });
+    }
+
+    private Task<bool> CanManageRegistration(int id, CancellationToken cancellation)
+    {
+        var userId = UserId;
+        var admin = User.IsInRole("Administrator");
+        return db.Hackathons.AnyAsync(x => x.Id == id && x.IsPublished &&
+            (admin || x.OrganizerId == userId || db.CoOrganizers.Any(co => co.HackathonId == id && co.UserId == userId)), cancellation);
+    }
     [HttpGet("hackathons/{id:int}/pass/qr")]
     public async Task<IActionResult> Qr(int id, CancellationToken cancellation)
     {

@@ -93,6 +93,17 @@
         </form>
         <p id="announcementStatus" role="status"></p>
     </section>
+    <section id="registrationFormPanel" class="staff-card" hidden>
+        <h2>Registration form and approvals</h2>
+        <form id="registrationSettings">
+            <label>Questions, one per line<textarea name="questions" maxlength="1000"></textarea></label>
+            <label class="staff-check"><input type="checkbox" name="requiresApproval"> Require organizer approval</label>
+            <button>Save registration settings</button>
+        </form>
+        <p id="registrationFormStatus" role="status"></p>
+        <ul id="registrationApplications"></ul>
+        <button type="button" class="outline" id="moreApplications" hidden>More applications</button>
+    </section>
     <section id="sponsorPrizePanel" class="staff-card" hidden>
         <h2>Sponsor prizes</h2>
         <form id="sponsorPrizeForm">
