@@ -599,6 +599,44 @@ namespace HackForge.Data.Migrations
                     b.ToTable("Skills");
                 });
 
+            modelBuilder.Entity("HackForge.Models.SponsorPrize", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Challenge")
+                        .IsRequired()
+                        .HasMaxLength(1200)
+                        .HasColumnType("nvarchar(1200)");
+
+                    b.Property<int>("HackathonId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<int?>("ProjectId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Sponsor")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HackathonId");
+
+                    b.HasIndex("ProjectId");
+
+                    b.ToTable("SponsorPrizes");
+                });
+
             modelBuilder.Entity("HackForge.Models.Team", b =>
                 {
                     b.Property<int>("Id")
@@ -901,6 +939,22 @@ namespace HackForge.Data.Migrations
                     b.Navigation("Criteria");
 
                     b.Navigation("Judging");
+                });
+
+            modelBuilder.Entity("HackForge.Models.SponsorPrize", b =>
+                {
+                    b.HasOne("HackForge.Models.Hackathon", null)
+                        .WithMany()
+                        .HasForeignKey("HackathonId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("HackForge.Models.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Project");
                 });
 
             modelBuilder.Entity("HackForge.Models.Team", b =>

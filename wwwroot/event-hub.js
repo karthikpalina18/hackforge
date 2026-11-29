@@ -97,6 +97,7 @@ async function load() {
         hubStatus.hidden = true;
         byId('hubContent').hidden = false;
         loadTeamDirectory(id);
+        loadSponsorPrizeList(id);
         const gallery = await fetch(`/api/hackathons/${id}/projects`);
         if (!gallery.ok) throw new Error('Could not load projects.');
         projects = await gallery.json();
@@ -145,5 +146,26 @@ async function loadTeamDirectory(eventId) {
         }
     } catch (error) {
         status.textContent = error.message;
+    }
+}
+
+async function loadSponsorPrizeList(eventId) {
+    const section = byId('publicSponsorPrizes');
+    try {
+        const response = await fetch('/api/hackathons/' + encodeURIComponent(eventId) + '/sponsor-prizes');
+        if (!response.ok) return;
+        const prizes = await response.json();
+        if (!prizes.length) return;
+        const list = section.querySelector('ul');
+        for (const prize of prizes) {
+            const row = node('li');
+            row.append(node('h3', prize.name), node('p', prize.challenge));
+            if (prize.sponsor) row.append(node('p', 'Sponsored by ' + prize.sponsor));
+            if (prize.winner) row.append(node('strong', 'Winner: ' + prize.winner));
+            list.append(row);
+        }
+        section.hidden = false;
+    } catch {
+        // The event and gallery remain usable if the prize list is temporarily unavailable.
     }
 }

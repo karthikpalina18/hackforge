@@ -93,6 +93,17 @@
         </form>
         <p id="announcementStatus" role="status"></p>
     </section>
+    <section id="sponsorPrizePanel" class="staff-card" hidden>
+        <h2>Sponsor prizes</h2>
+        <form id="sponsorPrizeForm">
+            <label>Prize name<input name="name" maxlength="120" required></label>
+            <label>Sponsor<input name="sponsor" maxlength="120"></label>
+            <label>Challenge<textarea name="challenge" maxlength="1200" required></textarea></label>
+            <button>Publish prize</button>
+        </form>
+        <p id="sponsorPrizeStatus" role="status"></p>
+        <ul id="sponsorPrizeList"></ul>
+    </section>
     <section id="coOrganizerPanel" class="staff-card" hidden>
         <h2>Co-organizers</h2>
         <form id="coOrganizerForm">

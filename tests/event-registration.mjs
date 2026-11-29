@@ -93,6 +93,21 @@ try {
   assert.ok(showcaseRankings.every(result => result.judges === 2 && result.score >= 55 && result.score <= 100));
   console.log('Health checks, restricted audit access, and normalized judging passed.');
   const path = '/hackathons/' + event.id;
+  const sponsorPrize = { name: 'Accessibility award', sponsor: 'Civic Lab', challenge: 'Make public routes easier to use.' };
+  const prizesPath = '/hackathons/' + mobilityEvent.id + '/sponsor-prizes';
+  assert.equal((await request(prizesPath, { method: 'POST', token: participant, payload: sponsorPrize })).status, 403);
+  const prize = await request(prizesPath, { method: 'POST', token: organizer, payload: sponsorPrize });
+  assert.equal(prize.status, 201);
+  const prizeId = (await prize.json()).id;
+  const award = projectId => request(prizesPath + '/' + prizeId + '/winner', {
+    method: 'PUT', token: organizer, payload: { projectId }
+  });
+  assert.equal((await award(showcaseRankings[0].id)).status, 400);
+  assert.equal((await award(mobilityRankings[0].id)).status, 204);
+  const publicPrizes = await (await request(prizesPath)).json();
+  assert.equal(publicPrizes[0].winner, 'Street Signals');
+  assert.equal(publicPrizes[0].sponsor, 'Civic Lab');
+  console.log('Sponsor prize publishing, project scope, and winner visibility passed.');
   const details = { mode: 'Hybrid', registrationCapacity: 1, teamSizeLimit: 1 };
   assert.equal((await request(path + '/hub', { method: 'PUT', token: participant, payload: details })).status, 403);
   assert.equal((await request(path + '/hub', { method: 'PUT', token: organizer, payload: details })).status, 200);

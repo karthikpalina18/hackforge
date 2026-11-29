@@ -93,6 +93,7 @@ async function loadManageEvent() {
     const panel = byId('manageEvent');
     byId('assignJudgeForm').hidden = !event?.canDelegate;
     loadCoOrganizers(event);
+    loadSponsorPrizes(event);
     panel.hidden = !event?.canManage;
     if (panel.hidden) return;
     eventDetailsForm.reset();
@@ -610,6 +611,75 @@ async function loadCoOrganizers(event) {
                 }
             };
             row.append(remove);
+            list.append(row);
+        }
+    } catch (error) {
+        if (selectedEvent()?.id === event.id) status.textContent = error.message;
+    }
+}
+
+async function loadSponsorPrizes(event) {
+    const panel = byId('sponsorPrizePanel');
+    panel.hidden = !event?.canManage;
+    if (panel.hidden) return;
+    const status = byId('sponsorPrizeStatus');
+    const list = byId('sponsorPrizeList');
+    const form = byId('sponsorPrizeForm');
+    const path = '/hackathons/' + event.id + '/sponsor-prizes';
+    list.replaceChildren();
+    status.textContent = 'Loading sponsor prizes…';
+    form.onsubmit = async action => {
+        action.preventDefault();
+        const submit = form.querySelector('button');
+        submit.disabled = true;
+        try {
+            await request(path, 'POST', Object.fromEntries(new FormData(form)));
+            if (selectedEvent()?.id === event.id) {
+                form.reset();
+                await loadSponsorPrizes(event);
+            }
+        } catch (error) {
+            status.textContent = error.message;
+        } finally {
+            submit.disabled = false;
+        }
+    };
+
+    try {
+        const [prizes, projects, details] = await Promise.all([
+            request(path), request('/hackathons/' + event.id + '/projects'), request('/hackathons/' + event.id + '/hub')
+        ]);
+        if (selectedEvent()?.id !== event.id) return;
+        const stamp = details.hackathon.endDate;
+        const end = Date.parse(/(?:Z|[+-]\d{2}:\d{2})$/i.test(stamp) ? stamp : stamp + 'Z');
+        status.textContent = prizes.length ? '' : 'No sponsor prizes yet.';
+        for (const prize of prizes) {
+            const row = document.createElement('li');
+            row.textContent = prize.name + (prize.winner ? ' · Winner: ' + prize.winner : '');
+            if (projects.length && end <= Date.now()) {
+                const awardForm = document.createElement('form');
+                const label = document.createElement('label');
+                label.textContent = 'Winning project';
+                const select = document.createElement('select');
+                select.append(...projects.map(project => new Option(project.title + ' · ' + project.team, project.id)));
+                if (prize.projectId) select.value = String(prize.projectId);
+                label.append(select);
+                const submit = document.createElement('button');
+                submit.textContent = 'Publish winner';
+                awardForm.append(label, submit);
+                awardForm.onsubmit = async action => {
+                    action.preventDefault();
+                    submit.disabled = true;
+                    try {
+                        await request(path + '/' + prize.id + '/winner', 'PUT', { projectId: Number(select.value) });
+                        if (selectedEvent()?.id === event.id) await loadSponsorPrizes(event);
+                    } catch (error) {
+                        status.textContent = error.message;
+                        submit.disabled = false;
+                    }
+                };
+                row.append(awardForm);
+            }
             list.append(row);
         }
     } catch (error) {
