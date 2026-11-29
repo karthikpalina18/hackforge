@@ -2,7 +2,7 @@ const API='/api';let token=localStorage.getItem('hf_token')||'';let currentUser=
 async function request(path,options={}){const headers={'Content-Type':'application/json',...(options.headers||{})};if(token)headers.Authorization='Bearer '+token;const r=await fetch(API+path,{...options,headers});let data=null;try{data=await r.json()}catch{}if(!r.ok)throw new Error(data?.message||`Request failed (${r.status})`);return data}
 function toast(msg){const el=document.getElementById('toast');el.textContent=msg;el.style.display='block';setTimeout(()=>el.style.display='none',2800)}
 function showAuth(mode){authMode=mode;document.getElementById('password').autocomplete=mode==='login'?'current-password':'new-password';document.getElementById('authModal').classList.add('show');document.getElementById('authTitle').textContent=mode==='login'?'Log in':'Create your account';document.getElementById('authSubmit').textContent=mode==='login'?'Log in':'Create account';document.getElementById('nameField').classList.toggle('hidden',mode==='login');document.getElementById('roleField').classList.toggle('hidden',mode==='login');if(mode==='register')document.getElementById('role').value='Participant';document.getElementById('authSwitch').innerHTML=mode==='login'?'New here? <a onclick="showAuth(\'register\')">Create an account</a>':'Already registered? <a onclick="showAuth(\'login\')">Log in</a>';document.getElementById('authError').textContent=''}function hideAuth(){document.getElementById('authModal').classList.remove('show')}
-document.getElementById('authForm').addEventListener('submit',async e=>{e.preventDefault();const body={email:email.value,password:password.value};if(authMode==='register'){body.fullName=fullName.value;body.role=role.value}try{const d=await request('/auth/'+(authMode==='login'?'login':'register'),{method:'POST',body:JSON.stringify(body)});token=d.token;currentUser=d.user;localStorage.setItem('hf_token',token);localStorage.setItem('hf_user',JSON.stringify(currentUser));hideAuth();renderUser();toast('Welcome, '+currentUser.name);loadDashboard()}catch(err){document.getElementById('authError').textContent=err.message}});
+document.getElementById('authForm').addEventListener('submit',async e=>{e.preventDefault();const body={email:email.value,password:password.value};if(authMode==='register'){body.fullName=fullName.value;body.role=role.value}try{const d=await request('/auth/'+(authMode==='login'?'login':'register'),{method:'POST',body:JSON.stringify(body)});token=d.token;currentUser=d.user;localStorage.setItem('hf_token',token);localStorage.setItem('hf_user',JSON.stringify(currentUser));hideAuth();renderUser();toast('Welcome, '+currentUser.name);loadDashboard();showTeamInvite()}catch(err){document.getElementById('authError').textContent=err.message}});
 function canHostHackathons() {
     return ['Organizer', 'Administrator'].includes(currentUser?.role);
 }
@@ -187,7 +187,7 @@ async function loadLeaderboard() {
     }
 }
 async function createTeam(hackathonId){if(!token){showAuth('login');return}const name=prompt('Choose a team name');if(!name)return;try{const t=await request('/teams',{method:'POST',body:JSON.stringify({name,hackathonId})});toast('Team created: '+t.name);loadStats()}catch(e){toast(e.message)}}
-async function loadDashboard(){if(!token)return;let box=document.getElementById('dashboard');if(!box){box=document.createElement('section');box.id='dashboard';box.className='dashboard';document.querySelector('main').prepend(box)}box.innerHTML=`<p class="eyebrow">YOUR WORKSPACE</p><h2 tabindex="-1" style="font:600 30px 'Space Grotesk'">Welcome back, ${esc(currentUser.name)}</h2><div class="dash-actions"><button onclick="profileForm()">Edit profile</button><button class="outline" onclick="openProfileLinks()">Profile links</button><button class="outline" onclick="openAccountSecurity()">Account security</button><button onclick="openSkills()">My skills</button><button onclick="openPasses()">My passes</button><a class="button outline" href="/staff.html">${currentUser.role === 'Judge' ? 'Judge workspace' : canHostHackathons() ? 'Admin panel' : 'Volunteer check-in'}</a><button onclick="loadMatches()">Find teammates</button><button onclick="projectForm()">Team projects</button><button class="outline" onclick="openMyTeams()">My teams</button><button class="outline" onclick="showInvites()">Invitations</button>${['Organizer','Administrator'].includes(currentUser.role)?'<button onclick="hostHackathon()">Create hackathon</button>':''}</div><div id="dashForm"></div><div id="dashInfo" class="muted" style="margin-top:15px"></div>`;try{const d=await request('/dashboard');document.getElementById('dashInfo').textContent=`${d.myTeams} team memberships · ${d.pendingInvitations} pending invitations · ${d.projects} projects`;loadStats()}catch(e){}}
+async function loadDashboard(){if(!token)return;let box=document.getElementById('dashboard');if(!box){box=document.createElement('section');box.id='dashboard';box.className='dashboard';document.querySelector('main').prepend(box)}box.innerHTML=`<p class="eyebrow">YOUR WORKSPACE</p><h2 tabindex="-1" style="font:600 30px 'Space Grotesk'">Welcome back, ${esc(currentUser.name)}</h2><div class="dash-actions"><button onclick="profileForm()">Edit profile</button><button class="outline" onclick="openProfileLinks()">Profile links</button><button class="outline" onclick="openAccountSecurity()">Account security</button><button onclick="openSkills()">My skills</button><button onclick="openPasses()">My passes</button><button class="outline" onclick="openNotifications()">Notifications</button><a class="button outline" href="/staff.html">${currentUser.role === 'Judge' ? 'Judge workspace' : canHostHackathons() ? 'Admin panel' : 'Volunteer check-in'}</a><button onclick="loadMatches()">Find teammates</button><button onclick="projectForm()">Team projects</button><button class="outline" onclick="openMyTeams()">My teams</button><button class="outline" onclick="showInvites()">Invitations</button>${['Organizer','Administrator'].includes(currentUser.role)?'<button onclick="hostHackathon()">Create hackathon</button>':''}</div><div id="dashForm"></div><div id="dashInfo" class="muted" style="margin-top:15px"></div>`;try{const d=await request('/dashboard');document.getElementById('dashInfo').textContent=`${d.myTeams} team memberships · ${d.pendingInvitations} pending invitations · ${d.projects} projects`;loadStats()}catch(e){}}
 function profileForm(){document.getElementById('dashForm').innerHTML=`<form class="dash-form" onsubmit="saveProfile(event)"><h3>Participant profile</h3><label>Short bio</label><textarea id="bio" placeholder="What do you like building?"></textarea><label>Preferred role</label><input id="preferredRole" placeholder="Backend developer, designer…"><label>Interests</label><input id="interests" placeholder="AI, web, robotics…"><button>Save profile</button></form>`;request('/users/me').then(u=>{bio.value=u.bio||'';preferredRole.value=u.preferredRole||'';interests.value=u.interests||''}).catch(e=>toast(e.message))}
 async function saveProfile(e){e.preventDefault();try{await request('/users/me',{method:'PUT',body:JSON.stringify({bio:bio.value,preferredRole:preferredRole.value,interests:interests.value})});toast('Profile saved')}catch(e){toast(e.message)}}
 async function showInvites(){try{const a=await request('/invitations/me');document.getElementById('dashForm').innerHTML=a.map(x=>`<div class="dash-form"><b>${esc(x.team)}</b><p>Team invitation</p><button onclick="respondInvite(${x.id},true)">Accept</button> <button class="outline" onclick="respondInvite(${x.id},false)">Decline</button></div>`).join('')||'<p class="muted">No pending invitations.</p>'}catch(e){toast(e.message)}}
@@ -338,6 +338,26 @@ async function openMyTeams() {
                     }
                 });
                 section.append(form);
+                const share = document.createElement('button');
+                share.className = 'outline';
+                share.textContent = 'Create invite link';
+                share.addEventListener('click', async () => {
+                    const status = box.querySelector('#teamInviteStatus');
+                    share.disabled = true;
+                    try {
+                        const result = await request('/teams/' + team.id + '/invite-link', { method: 'POST' });
+                        const url = new URL(result.path, location.origin);
+                        const link = document.createElement('a');
+                        link.href = url.href;
+                        link.textContent = url.href;
+                        status.replaceChildren(document.createTextNode('Share this link with your teammates. It expires in 48 hours. '), link);
+                    } catch (error) {
+                        status.textContent = error.message;
+                    } finally {
+                        share.disabled = false;
+                    }
+                });
+                section.append(share);
             }
             const discussion = document.createElement('button');
             discussion.className = 'outline';
@@ -565,3 +585,92 @@ async function openTeamDiscussion(team, before = '') {
         status.textContent = error.message;
     }
 }
+
+async function openNotifications() {
+    const box = document.getElementById('dashForm');
+    box.innerHTML = `<section class="dash-form">
+        <h3>Notifications</h3>
+        <form><label><input name="updates" type="checkbox"> Show announcements from events I registered for</label>
+        <button disabled>Save preference</button></form>
+        <p role="status">Loading notifications…</p>
+        <div class="notification-list"></div>
+    </section>`;
+    const section = box.firstElementChild;
+    const form = section.querySelector('form');
+    const button = form.querySelector('button');
+    const status = section.querySelector('[role="status"]');
+    async function refresh(saved = false) {
+        const data = await request('/account/notifications');
+        form.elements.updates.checked = data.eventAnnouncements;
+        const list = section.querySelector('.notification-list');
+        list.replaceChildren(...data.announcements.map(item => {
+            const card = document.createElement('article');
+            const link = document.createElement('a');
+            link.href = '/event.html?id=' + encodeURIComponent(item.hackathonId);
+            link.textContent = item.title;
+            const content = document.createElement('p');
+            content.textContent = item.content;
+            card.append(link, content);
+            return card;
+        }));
+        status.textContent = saved ? 'Preference saved.' : data.announcements.length ? '' :
+            data.eventAnnouncements ? 'No event announcements yet.' : 'Event announcements are turned off.';
+        button.disabled = false;
+    }
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        button.disabled = true;
+        try {
+            await request('/account/notifications', {
+                method: 'PUT', body: JSON.stringify({ eventAnnouncements: form.elements.updates.checked })
+            });
+            await refresh(true);
+        } catch (error) {
+            status.textContent = error.message;
+            button.disabled = false;
+        }
+    });
+    try {
+        await refresh();
+    } catch (error) {
+        status.textContent = error.message;
+    }
+}
+
+function showTeamInvite() {
+    const invite = /^#join-team=(\d+)\.([\w.-]+)$/.exec(location.hash || sessionStorage.getItem('hf_team_invite') || '');
+    if (!invite) return;
+    const dialog = document.getElementById('teamInviteDialog');
+    if (dialog.open) return;
+    const status = dialog.querySelector('[role="status"]');
+    const join = dialog.querySelector('#joinTeamFromLink');
+    status.textContent = 'Sign in as a participant to join the team.';
+    join.disabled = false;
+    join.onclick = async () => {
+        if (!token) {
+            sessionStorage.setItem('hf_team_invite', invite[0]);
+            dialog.close();
+            showAuth('login');
+            return;
+        }
+        join.disabled = true;
+        try {
+            const team = await request('/teams/' + invite[1] + '/invite-link/accept', {
+                method: 'POST', body: JSON.stringify({ token: invite[2] })
+            });
+            sessionStorage.removeItem('hf_team_invite');
+            history.replaceState(null, '', location.pathname + location.search);
+            dialog.close();
+            await loadDashboard();
+            await openMyTeams();
+            toast('Joined ' + team.name + '.');
+        } catch (error) {
+            status.textContent = error.message;
+            join.disabled = false;
+        }
+    };
+    if (token) status.textContent = 'Confirm that you want to join this team.';
+    dialog.showModal();
+}
+showTeamInvite();
+window.addEventListener('hashchange', showTeamInvite);

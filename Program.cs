@@ -135,6 +135,8 @@ using (var scope = app.Services.CreateScope())
             var columns = new HashSet<string>();
             await using (var reader = await command.ExecuteReaderAsync())
                 while (await reader.ReadAsync()) columns.Add(reader.GetString(0));
+            if (!columns.Contains("EventAnnouncementsEnabled"))
+                await db.Database.ExecuteSqlRawAsync("ALTER TABLE Users ADD COLUMN EventAnnouncementsEnabled INTEGER NOT NULL DEFAULT 1");
             if (!columns.Contains("EmailVerifiedAt"))
                 await db.Database.ExecuteSqlRawAsync("ALTER TABLE Users ADD COLUMN EmailVerifiedAt TEXT");
             using var projectCommand = connection.CreateCommand();

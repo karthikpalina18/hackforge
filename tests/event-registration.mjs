@@ -117,6 +117,19 @@ try {
   const csv = await (await request(path + '/attendance.csv', { token: organizer })).text();
   assert.match(csv, /participant@hackforge\.test/);
   assert.doesNotMatch(csv, /designer@hackforge\.test/);
+  assert.equal((await request('/account/notifications')).status, 401);
+  const updates = await (await request('/account/notifications', { token: participant })).json();
+  assert.equal(updates.eventAnnouncements, true);
+  assert.equal(updates.announcements[0].title, 'Check-in opens at 8:30');
+  const designerUpdates = await (await request('/account/notifications', { token: designer })).json();
+  assert.deepEqual(designerUpdates.announcements, []);
+  assert.equal((await request('/account/notifications', {
+    method: 'PUT', token: participant, payload: { eventAnnouncements: false }
+  })).status, 204);
+  const optedOut = await (await request('/account/notifications', { token: participant })).json();
+  assert.equal(optedOut.eventAnnouncements, false);
+  assert.deepEqual(optedOut.announcements, []);
+  console.log('Registration-scoped announcements and notification opt-out passed.');
   const messages = await readdir(mail);
   assert.equal(messages.length, 1);
   assert.match(await readFile(join(mail, messages[0]), 'utf8'), /Content-Type: image\/png/i);
@@ -178,6 +191,21 @@ try {
   assert.equal(gallery[0].videoUrl, 'https://example.com/video');
   assert.equal(gallery[0].screenshotUrl, 'https://example.com/screenshot.png');
   console.log('Project video, screenshot links, and draft privacy passed.');
+  const invitePath = '/teams/' + teamId + '/invite-link';
+  assert.equal((await request(invitePath, { method: 'POST', token: designer })).status, 403);
+  const shared = await request(invitePath, { method: 'POST', token: participant });
+  assert.equal(shared.status, 200);
+  const sharedPath = (await shared.json()).path;
+  const linkToken = sharedPath.slice(sharedPath.indexOf('.') + 1);
+  const acceptInvite = tokenValue => request(invitePath + '/accept', {
+    method: 'POST', token: designer, payload: { token: tokenValue }
+  });
+  assert.equal((await acceptInvite(linkToken + 'x')).status, 400);
+  assert.equal((await acceptInvite(linkToken)).status, 409);
+  assert.equal((await request(path + '/hub', { method: 'PUT', token: organizer, payload: { ...details, teamSizeLimit: 2 } })).status, 200);
+  assert.equal((await acceptInvite(linkToken)).status, 200);
+  assert.equal((await acceptInvite(linkToken)).status, 200);
+  console.log('Signed team links, tampering, capacity, and repeat acceptance passed.');
   const verifyToken = await findLink('verify', messages);
   assert.equal((await request('/account/verify', { method: 'POST', payload: { token: verifyToken } })).status, 200);
   assert.equal((await (await request('/account/status', { token: participant })).json()).emailVerified, true);

@@ -25,6 +25,7 @@ public class HackForgeDbContext(DbContextOptions<HackForgeDbContext> options) : 
         b.Entity<TeamPost>().HasOne<Team>().WithMany().HasForeignKey(x => x.TeamId);
         b.Entity<TeamPost>().HasOne(x => x.Author).WithMany().HasForeignKey(x => x.AuthorId).OnDelete(DeleteBehavior.Restrict);
         b.Entity<TeamPost>().HasIndex(x => new { x.TeamId, x.Id });
+        b.Entity<AppUser>().Property(x => x.EventAnnouncementsEnabled).HasDefaultValue(true);
         b.Entity<ProfileLinks>().HasKey(x => x.UserId);
         b.Entity<ProfileLinks>().HasOne<AppUser>().WithOne().HasForeignKey<ProfileLinks>(x => x.UserId);
         b.Entity<EventOptions>().HasKey(x => x.HackathonId);
