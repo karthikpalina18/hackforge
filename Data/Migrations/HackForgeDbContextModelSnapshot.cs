@@ -270,12 +270,19 @@ namespace HackForge.Data.Migrations
                         .IsUnicode(false)
                         .HasColumnType("varchar(255)");
 
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasDefaultValue("google");
+
                     b.Property<int>("UserId")
                         .HasColumnType("int");
 
                     b.HasKey("Subject");
 
-                    b.HasIndex("UserId")
+                    b.HasIndex("UserId", "Provider")
                         .IsUnique();
 
                     b.ToTable("GoogleIdentities");

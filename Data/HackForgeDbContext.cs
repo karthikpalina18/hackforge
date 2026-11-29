@@ -34,7 +34,8 @@ public class HackForgeDbContext(DbContextOptions<HackForgeDbContext> options) : 
         b.Entity<EventWaitlistEntry>().HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
         b.Entity<GoogleIdentity>().HasKey(x => x.Subject);
         b.Entity<GoogleIdentity>().Property(x => x.Subject).HasMaxLength(255).IsUnicode(false);
-        b.Entity<GoogleIdentity>().HasIndex(x => x.UserId).IsUnique();
+        b.Entity<GoogleIdentity>().Property(x => x.Provider).HasMaxLength(10).HasDefaultValue("google");
+        b.Entity<GoogleIdentity>().HasIndex(x => new { x.UserId, x.Provider }).IsUnique();
         b.Entity<GoogleIdentity>().HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId);
         b.Entity<CheckInVolunteer>().HasKey(x => new { x.HackathonId, x.UserId });
         b.Entity<CheckInVolunteer>().HasOne<Hackathon>().WithMany().HasForeignKey(x => x.HackathonId);

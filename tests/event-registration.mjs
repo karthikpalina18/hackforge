@@ -14,6 +14,11 @@ const app = spawn('dotnet', ['bin/Debug/net10.0/HackForge.dll'], {
     ...process.env,
     ASPNETCORE_ENVIRONMENT: 'Development',
     ASPNETCORE_URLS: 'http://127.0.0.1:0',
+    RAILWAY_PUBLIC_DOMAIN: '127.0.0.1',
+    Google__ClientId: 'local-smoke-google',
+    Google__ClientSecret: 'local-smoke-placeholder',
+    GitHub__ClientId: 'local-smoke-github',
+    GitHub__ClientSecret: 'local-smoke-placeholder',
     Demo__Enabled: 'true',
     Demo__Password: password,
     Demo__Database: join(directory, 'smoke.db'),
@@ -50,6 +55,21 @@ try {
     assert.equal(response.status, 200);
     return (await response.json()).token;
   }
+  for (const [provider, expectedHost] of [['google', 'accounts.google.com'], ['github', 'github.com']]) {
+    const url = baseUrl + '/api/auth/' + provider;
+    const secure = { 'X-Forwarded-Proto': 'https' };
+    assert.equal((await (await fetch(url + '/status')).json()).enabled, false);
+    assert.equal((await (await fetch(url + '/status', { headers: secure })).json()).enabled, true);
+    const challenge = await fetch(url, { headers: secure, redirect: 'manual' });
+    assert.equal(challenge.status, 302);
+    const location = new URL(challenge.headers.get('location'));
+    assert.equal(location.hostname, expectedHost);
+    assert.equal(location.searchParams.get('redirect_uri'), baseUrl.replace('http:', 'https:') + '/signin-' + provider);
+    assert.ok(location.searchParams.get('state'));
+    assert.equal(location.searchParams.get('code_challenge_method'), 'S256');
+    assert.match(challenge.headers.get('set-cookie'), /secure/i);
+  }
+  console.log('Google and GitHub OAuth initiation, HTTPS callbacks, state, and PKCE passed.');
   const organizer = await login('organizer');
   const participant = await login('participant');
   const designer = await login('designer');

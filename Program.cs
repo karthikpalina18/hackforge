@@ -92,11 +92,24 @@ var authentication = builder.Services.AddAuthentication(JwtBearerDefaults.Authen
     });
 
 authentication.AddGoogleSignIn(configuration);
+authentication.AddGitHubSignIn(configuration);
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
+
+var publicDomain = configuration["RAILWAY_PUBLIC_DOMAIN"];
+if (!string.IsNullOrWhiteSpace(publicDomain))
+{
+    app.Use(async (context, next) =>
+    {
+        if (string.Equals(context.Request.Host.Host, publicDomain, StringComparison.OrdinalIgnoreCase) &&
+            context.Request.Headers["X-Forwarded-Proto"] == "https")
+            context.Request.Scheme = "https";
+        await next(context);
+    });
+}
 
 app.UseDefaultFiles();
 app.UseStaticFiles();
@@ -173,10 +186,10 @@ using (var scope = app.Services.CreateScope())
             );
             CREATE INDEX IF NOT EXISTS IX_EventWaitlist_UserId ON EventWaitlist(UserId);
             CREATE TABLE IF NOT EXISTS GoogleIdentities (
-                Subject TEXT NOT NULL PRIMARY KEY,
+                Subject TEXT NOT NULL PRIMARY KEY, Provider TEXT NOT NULL DEFAULT 'google',
                 UserId INTEGER NOT NULL REFERENCES Users(Id) ON DELETE CASCADE
             );
-            CREATE UNIQUE INDEX IF NOT EXISTS IX_GoogleIdentities_UserId ON GoogleIdentities(UserId);
+
             CREATE TABLE IF NOT EXISTS CheckInVolunteers (
                 HackathonId INTEGER NOT NULL REFERENCES Hackathons(Id) ON DELETE CASCADE,
                 UserId INTEGER NOT NULL REFERENCES Users(Id) ON DELETE RESTRICT,
@@ -184,6 +197,23 @@ using (var scope = app.Services.CreateScope())
             );
             CREATE INDEX IF NOT EXISTS IX_CheckInVolunteers_UserId ON CheckInVolunteers(UserId);
             """);
+        var identityColumns = new HashSet<string>();
+        await db.Database.OpenConnectionAsync();
+        try
+        {
+            await using var command = db.Database.GetDbConnection().CreateCommand();
+            command.CommandText = "SELECT name FROM pragma_table_info('GoogleIdentities')";
+            await using (var reader = await command.ExecuteReaderAsync())
+                while (await reader.ReadAsync()) identityColumns.Add(reader.GetString(0));
+            if (!identityColumns.Contains("Provider"))
+                await db.Database.ExecuteSqlRawAsync("ALTER TABLE GoogleIdentities ADD COLUMN Provider TEXT NOT NULL DEFAULT 'google'");
+            await db.Database.ExecuteSqlRawAsync("CREATE UNIQUE INDEX IF NOT EXISTS IX_GoogleIdentities_UserId_Provider ON GoogleIdentities(UserId,Provider)");
+            await db.Database.ExecuteSqlRawAsync("DROP INDEX IF EXISTS IX_GoogleIdentities_UserId");
+        }
+        finally
+        {
+            await db.Database.CloseConnectionAsync();
+        }
         var auth = scope.ServiceProvider.GetRequiredService<AuthService>();
         var password = configuration["Demo:Password"]
             ?? throw new InvalidOperationException("Set Demo:Password for the demo accounts.");

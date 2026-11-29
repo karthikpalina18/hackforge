@@ -300,6 +300,10 @@ fetch('/api/auth/google/status')
     .then(status => { document.getElementById('googleSignIn').hidden = !status?.enabled; })
     .catch(() => {});
 
+fetch('/api/auth/github/status').then(response => response.json())
+    .then(status => { document.getElementById('githubSignIn').hidden = !status?.enabled; })
+    .catch(() => {});
+
 async function openMyTeams() {
     const box = document.getElementById('dashForm');
     try {
