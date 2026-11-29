@@ -80,6 +80,9 @@ try {
   assert.equal(readiness.status, 200);
   assert.equal((await readiness.json()).status, 'ready');
   assert.equal((await fetch(baseUrl + '/health/live')).status, 200);
+  assert.equal((await request('/admin/accounts')).status, 401);
+  assert.equal((await request('/admin/accounts', { token: organizer })).status, 403);
+  assert.equal((await request('/admin/accounts/1/role', { method: 'PUT', token: organizer, payload: { role: 'Judge' } })).status, 403);
   assert.equal((await request('/admin/audit')).status, 401);
   assert.equal((await request('/admin/audit', { token: organizer })).status, 403);
 

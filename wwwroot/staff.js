@@ -450,7 +450,7 @@ async function loadStaff() {
     try {
         const user = await request('/users/me');
         const canManage = ['Organizer', 'Administrator'].includes(user.role);
-        if (user.role === 'Administrator') showAuditPanel();
+        if (user.role === 'Administrator') { showAuditPanel(); loadAdminAccounts(); }
         byId('staffTitle').textContent = canManage ? 'Admin panel' : user.role === 'Judge' ? 'Judge workspace' : 'Volunteer check-in';
         byId('staffAccount').textContent = `${user.name} · ${user.role}`;
         byId('createEvent').hidden = !canManage;
@@ -763,5 +763,55 @@ async function loadRegistrationForm(event, after = 0) {
         more.onclick = () => loadRegistrationForm(event, applications.next);
     } catch (error) {
         if (selectedEvent()?.id === event.id) status.textContent = error.message;
+    }
+}
+
+async function loadAdminAccounts(after = 0) {
+    const panel = byId('adminAccounts');
+    panel.hidden = false;
+    const status = byId('adminAccountStatus');
+    const list = byId('adminAccountList');
+    const more = byId('adminAccountMore');
+    status.textContent = 'Loading accounts…';
+    try {
+        const result = await request('/admin/accounts?after=' + after);
+        list.replaceChildren();
+        for (const account of result.rows) {
+            const row = document.createElement('li');
+            row.textContent = account.fullName + ' · ' + account.email + ' · ' + account.role;
+            if (account.role !== 'Administrator') {
+                const form = document.createElement('form');
+                const label = document.createElement('label');
+                label.textContent = 'Role for ' + account.fullName;
+                const select = document.createElement('select');
+                select.append(...['Participant', 'Organizer', 'Judge'].map(role => new Option(role, role)));
+                select.value = account.role;
+                label.append(select);
+                const button = document.createElement('button');
+                button.textContent = 'Update role';
+                form.append(label, button);
+                form.onsubmit = async event => {
+                    event.preventDefault();
+                    button.disabled = true;
+                    try {
+                        await request('/admin/accounts/' + account.id + '/role', 'PUT', { role: select.value });
+                        await loadAdminAccounts(after);
+                        status.textContent = 'Role saved.';
+                    } catch (error) {
+                        status.textContent = error.message;
+                    } finally {
+                        button.disabled = false;
+                    }
+                };
+                row.append(form);
+            }
+            list.append(row);
+        }
+        more.hidden = !result.next;
+        more.onclick = () => loadAdminAccounts(result.next);
+        byId('adminAccountFirst').onclick = () => loadAdminAccounts();
+        status.textContent = result.rows.length ? '' : 'No accounts found.';
+    } catch (error) {
+        status.textContent = error.message;
     }
 }

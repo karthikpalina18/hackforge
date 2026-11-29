@@ -49,7 +49,7 @@ public class GoogleAuthController(HackForgeDbContext db, AuthService auth, IConf
 
         var identity = await db.GoogleIdentities.Include(x => x.User)
             .SingleOrDefaultAsync(x => x.Subject == subject && x.Provider == provider, cancellation);
-        if (identity is not null) return await Complete(identity.User, cookie);
+        if (identity is not null) return await Complete(identity.User, cookie, provider, email, cancellation);
 
         var user = await db.Users.SingleOrDefaultAsync(x => x.Email == email, cancellation);
         if (user is not null)
@@ -79,11 +79,23 @@ public class GoogleAuthController(HackForgeDbContext db, AuthService auth, IConf
             return Conflict(new { message = "Account information changed during sign-in. Please start social sign-in again." });
         }
 
-        return await Complete(user, cookie);
+        return await Complete(user, cookie, provider, email, cancellation);
     }
 
-    private async Task<IActionResult> Complete(AppUser user, string cookie)
+    private async Task<IActionResult> Complete(AppUser user, string cookie, string provider, string verifiedEmail, CancellationToken cancellation)
     {
+        var adminEmail = configuration["Admin:VerifiedGoogleEmail"]?.Trim();
+        if (provider == "google" && !string.IsNullOrEmpty(adminEmail) &&
+            string.Equals(verifiedEmail, adminEmail, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(user.Email, adminEmail, StringComparison.OrdinalIgnoreCase) && user.Role != "Administrator")
+        {
+            await db.Users.Where(account => account.Id == user.Id && account.Role != "Administrator")
+                .ExecuteUpdateAsync(update => update.SetProperty(account => account.Role, "Administrator")
+                    .SetProperty(account => account.SessionVersion, account => account.SessionVersion + 1)
+                    .SetProperty(account => account.EmailVerifiedAt, account => account.EmailVerifiedAt ?? DateTime.UtcNow),
+                    cancellation);
+            await db.Entry(user).ReloadAsync(cancellation);
+        }
         await HttpContext.SignOutAsync(cookie);
         return Ok(new { token = auth.Token(user), user = new { user.Id, name = user.FullName, user.Email, user.Role } });
     }
