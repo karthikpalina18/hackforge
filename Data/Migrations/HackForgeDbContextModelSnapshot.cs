@@ -165,6 +165,21 @@ namespace HackForge.Data.Migrations
                     b.ToTable("CheckInVolunteers");
                 });
 
+            modelBuilder.Entity("HackForge.Models.CoOrganizer", b =>
+                {
+                    b.Property<int>("HackathonId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("HackathonId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("CoOrganizers");
+                });
+
             modelBuilder.Entity("HackForge.Models.Criteria", b =>
                 {
                     b.Property<int>("Id")
@@ -744,6 +759,21 @@ namespace HackForge.Data.Migrations
                 });
 
             modelBuilder.Entity("HackForge.Models.CheckInVolunteer", b =>
+                {
+                    b.HasOne("HackForge.Models.Hackathon", null)
+                        .WithMany()
+                        .HasForeignKey("HackathonId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("HackForge.Models.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("HackForge.Models.CoOrganizer", b =>
                 {
                     b.HasOne("HackForge.Models.Hackathon", null)
                         .WithMany()

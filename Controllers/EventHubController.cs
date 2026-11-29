@@ -118,6 +118,6 @@ public class EventHubController(HackForgeDbContext db) : ControllerBase
     {
         var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
         var admin = User.IsInRole("Administrator");
-        return db.Hackathons.AnyAsync(x => x.Id == eventId && x.IsPublished && (admin || x.OrganizerId == userId), cancellation);
+        return db.Hackathons.AnyAsync(x => x.Id == eventId && x.IsPublished && (admin || x.OrganizerId == userId || db.CoOrganizers.Any(co => co.HackathonId == x.Id && co.UserId == userId)), cancellation);
     }
 }

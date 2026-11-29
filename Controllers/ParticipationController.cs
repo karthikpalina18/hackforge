@@ -122,7 +122,7 @@ public class ParticipationController(HackForgeDbContext db, PassMail mail, ILogg
     {
         var userId = UserId;
         var admin = User.IsInRole("Administrator");
-        return db.Hackathons.Where(x => x.IsPublished && (admin || x.OrganizerId == userId ||
+        return db.Hackathons.Where(x => x.IsPublished && (admin || x.OrganizerId == userId || db.CoOrganizers.Any(co => co.HackathonId == x.Id && co.UserId == userId) ||
             db.CheckInVolunteers.Any(volunteer => volunteer.HackathonId == x.Id && volunteer.UserId == userId)));
     }
 
@@ -134,7 +134,7 @@ public class ParticipationController(HackForgeDbContext db, PassMail mail, ILogg
             .OrderBy(x => x.StartDate)
             .Select(x => new
             {
-                x.Id, x.Title, canManage = admin || x.OrganizerId == UserId,
+                x.Id, x.Title, canManage = admin || x.OrganizerId == UserId || db.CoOrganizers.Any(co => co.HackathonId == x.Id && co.UserId == UserId), canDelegate = admin || x.OrganizerId == UserId,
                 registered = db.Registrations.Count(r => r.HackathonId == x.Id),
                 checkedIn = db.Registrations.Count(r => r.HackathonId == x.Id && r.CheckedInAt != null)
             }).ToListAsync(cancellation);

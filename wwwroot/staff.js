@@ -91,6 +91,8 @@ async function loadManageEvent() {
     const sequence = ++eventDetailsRequest;
     const event = selectedEvent();
     const panel = byId('manageEvent');
+    byId('assignJudgeForm').hidden = !event?.canDelegate;
+    loadCoOrganizers(event);
     panel.hidden = !event?.canManage;
     if (panel.hidden) return;
     eventDetailsForm.reset();
@@ -559,4 +561,58 @@ function showAuditPanel() {
     byId('auditPanel').hidden = false;
     byId('auditRefresh').onclick = () => loadAudit();
     loadAudit();
+}
+
+async function loadCoOrganizers(event) {
+    const panel = byId('coOrganizerPanel');
+    panel.hidden = !event?.canDelegate;
+    if (panel.hidden) return;
+    const status = byId('coOrganizerStatus');
+    const list = byId('coOrganizerList');
+    const form = byId('coOrganizerForm');
+    const path = '/hackathons/' + event.id + '/co-organizers';
+    list.replaceChildren();
+    status.textContent = 'Loading co-organizers…';
+    form.onsubmit = async action => {
+        action.preventDefault();
+        const button = form.querySelector('button');
+        button.disabled = true;
+        try {
+            await request(path, 'POST', { email: form.elements.email.value.trim() });
+            form.reset();
+            if (selectedEvent()?.id === event.id) await loadCoOrganizers(event);
+        } catch (error) {
+            status.textContent = error.message;
+        } finally {
+            button.disabled = false;
+        }
+    };
+
+    try {
+        const people = await request(path);
+        if (selectedEvent()?.id !== event.id) return;
+        status.textContent = people.length ? '' : 'No co-organizers assigned.';
+        for (const person of people) {
+            const row = document.createElement('li');
+            row.textContent = person.fullName + ' (' + person.email + ') ';
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'outline';
+            remove.textContent = 'Remove';
+            remove.onclick = async () => {
+                remove.disabled = true;
+                try {
+                    await request(path + '/' + person.id, 'DELETE');
+                    if (selectedEvent()?.id === event.id) await loadCoOrganizers(event);
+                } catch (error) {
+                    status.textContent = error.message;
+                    remove.disabled = false;
+                }
+            };
+            row.append(remove);
+            list.append(row);
+        }
+    } catch (error) {
+        if (selectedEvent()?.id === event.id) status.textContent = error.message;
+    }
 }

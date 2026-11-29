@@ -99,6 +99,28 @@ try {
   const hub = await (await request(path + '/hub')).json();
   assert.equal(hub.options.mode, 'Hybrid');
   assert.equal(hub.announcements[0].title, 'Check-in opens at 8:30');
+  const coOrganizerSignup = await request('/auth/register', {
+    method: 'POST', payload: { fullName: 'Co Organizer', email: 'co-organizer@hackforge.test', password, role: 'Organizer' }
+  });
+  assert.equal(coOrganizerSignup.status, 200);
+  const coOrganizer = await coOrganizerSignup.json();
+  const coPath = path + '/co-organizers';
+  assert.equal((await request(path + '/organizer-summary', { token: coOrganizer.token })).status, 403);
+  assert.equal((await request(coPath, {
+    method: 'POST', token: organizer, payload: { email: coOrganizer.user.email }
+  })).status, 204);
+  assert.equal((await request(coPath, { token: coOrganizer.token })).status, 403);
+  assert.equal((await request(path + '/organizer-summary', { token: coOrganizer.token })).status, 200);
+  const managedEvents = await (await request('/check-in/events', { token: coOrganizer.token })).json();
+  const delegatedEvent = managedEvents.find(row => row.id === event.id);
+  assert.equal(delegatedEvent.canManage, true);
+  assert.equal(delegatedEvent.canDelegate, false);
+  assert.equal((await request(path + '/judges', {
+    method: 'POST', token: coOrganizer.token, payload: { email: 'judge@hackforge.test' }
+  })).status, 403);
+  assert.equal((await request(coPath + '/' + coOrganizer.user.id, { method: 'DELETE', token: organizer })).status, 204);
+  assert.equal((await request(path + '/organizer-summary', { token: coOrganizer.token })).status, 403);
+  console.log('Event-scoped co-organizer access, owner-only delegation, and revocation passed.');
   const registration = await request(path + '/register', { method: 'POST', token: participant });
   assert.equal(registration.status, 201);
   assert.equal((await registration.json()).emailStatus, 'captured');

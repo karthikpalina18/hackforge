@@ -19,7 +19,7 @@ public class StaffController(HackForgeDbContext db) : ControllerBase
     {
         var admin = User.IsInRole("Administrator");
         return db.Hackathons.AnyAsync(x => x.Id == eventId && x.IsPublished &&
-            (admin || x.OrganizerId == UserId), cancellation);
+            (admin || x.OrganizerId == UserId || db.CoOrganizers.Any(co => co.HackathonId == x.Id && co.UserId == UserId)), cancellation);
     }
 
     [HttpGet("events/{eventId:int}/volunteers")]
