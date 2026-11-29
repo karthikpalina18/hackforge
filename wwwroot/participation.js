@@ -150,7 +150,7 @@ function clearPasses() {
             const answers = await collectRegistrationAnswers(policy);
             if (answers === null || token !== accountToken) return;
             const result = await request(`/hackathons/${id}/register`, {
-                method: 'POST', body: JSON.stringify({ answers })
+                method: 'POST', body: JSON.stringify({ answers, questions: policy.questions })
             });
             if (token !== accountToken) return;
             if (result.waitlisted || result.pending) {

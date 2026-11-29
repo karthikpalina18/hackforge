@@ -32,7 +32,7 @@ public class ParticipationController(HackForgeDbContext db, PassMail mail, ILogg
         return Ok(rows);
     }
 
-    public record FormInput(string[]? Answers);
+    public record FormInput(string[]? Answers, string[]? Questions = null);
     public record Answer(string Question, string Value);
 
     [HttpPost("hackathons/{id:int}/register")]
@@ -59,6 +59,9 @@ public class ParticipationController(HackForgeDbContext db, PassMail mail, ILogg
                 return Conflict(new { message = "Your application was declined." });
 
             var questions = policy?.QuestionList() ?? [];
+            if ((questions.Length != 0 || input?.Questions?.Length > 0) &&
+                (input?.Questions is null || !questions.SequenceEqual(input.Questions, StringComparer.Ordinal)))
+                return Conflict(new { message = "The registration form changed. Open it again to see the current questions." });
             var answers = input?.Answers ?? [];
             if (answers.Length != questions.Length || answers.Any(answer => string.IsNullOrWhiteSpace(answer) || answer.Length > 700))
                 return BadRequest(new { message = "Answer every registration question using at most 700 characters." });

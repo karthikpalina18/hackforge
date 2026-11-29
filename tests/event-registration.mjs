@@ -290,8 +290,11 @@ try {
   assert.equal((await request(approvalPath + '/registration-form', registrationPolicy)).status, 204);
   const publicForm = await (await request(approvalPath + '/registration-form')).json();
   assert.equal(publicForm.questions.length, 2);
-  const application = { method: 'POST', token: designer, payload: { answers: ['Product design', 'Accessibility testing'] } };
-  assert.equal((await request(approvalPath + '/register', { ...application, payload: { answers: [] } })).status, 400);
+  const application = { method: 'POST', token: designer, payload: { questions: publicForm.questions, answers: ['Product design', 'Accessibility testing'] } };
+  assert.equal((await request(approvalPath + '/register', { ...application, payload: { questions: publicForm.questions, answers: [] } })).status, 400);
+  assert.equal((await request(approvalPath + '/register', {
+    ...application, payload: { ...application.payload, questions: ['Old question', publicForm.questions[1]] }
+  })).status, 409);
   const submitted = await request(approvalPath + '/register', application);
   assert.equal(submitted.status, 202);
   assert.equal((await submitted.json()).pending, true);
