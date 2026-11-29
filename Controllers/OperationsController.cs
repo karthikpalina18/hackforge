@@ -16,9 +16,16 @@ public class OperationsController(HackForgeDbContext db) : ControllerBase
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         timeout.CancelAfter(TimeSpan.FromSeconds(3));
-        return await db.Database.CanConnectAsync(timeout.Token)
-            ? Ok(new { status = "ready" })
-            : StatusCode(503, new { status = "unavailable" });
+        try
+        {
+            if (await db.Database.CanConnectAsync(timeout.Token))
+                return Ok(new { status = "ready" });
+        }
+        catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
+        {
+            return StatusCode(503, new { status = "unavailable" });
+        }
+        return StatusCode(503, new { status = "unavailable" });
     }
 
     [Authorize(Roles = "Administrator")]

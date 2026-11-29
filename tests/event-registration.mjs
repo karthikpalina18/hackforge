@@ -133,6 +133,31 @@ try {
   assert.equal((await request(discussion + '/' + postId, { method: 'DELETE', token: designer })).status, 403);
   assert.equal((await request(discussion + '/' + postId, { method: 'DELETE', token: participant })).status, 204);
   console.log('Team discussion, resource validation, and access control passed.');
+  const invalidMedia = await request('/projects', {
+    method: 'POST', token: participant, payload: {
+      teamId, title: 'Smoke project', description: 'Testing submission media', videoUrl: 'http://example.com/video'
+    }
+  });
+  assert.equal(invalidMedia.status, 400);
+  const draft = await request('/projects', {
+    method: 'POST', token: participant, payload: {
+      teamId, title: 'Smoke project', description: 'Testing submission media', videoUrl: 'https://example.com/video'
+    }
+  });
+  assert.equal(draft.status, 200);
+  const projectId = (await draft.json()).id;
+  assert.equal((await request(path + '/projects')).status, 200);
+  assert.deepEqual(await (await request(path + '/projects')).json(), []);
+  assert.equal((await request('/projects/' + projectId, {
+    method: 'PUT', token: participant, payload: {
+      title: 'Smoke project', screenshotUrl: 'https://example.com/screenshot.png'
+    }
+  })).status, 204);
+  assert.equal((await request('/projects/' + projectId + '/submit', { method: 'POST', token: participant })).status, 200);
+  const gallery = await (await request(path + '/projects')).json();
+  assert.equal(gallery[0].videoUrl, 'https://example.com/video');
+  assert.equal(gallery[0].screenshotUrl, 'https://example.com/screenshot.png');
+  console.log('Project video, screenshot links, and draft privacy passed.');
   const verifyToken = await findLink('verify', messages);
   assert.equal((await request('/account/verify', { method: 'POST', payload: { token: verifyToken } })).status, 200);
   assert.equal((await (await request('/account/status', { token: participant })).json()).emailVerified, true);

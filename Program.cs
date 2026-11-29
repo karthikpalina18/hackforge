@@ -124,6 +124,15 @@ using (var scope = app.Services.CreateScope())
                 while (await reader.ReadAsync()) columns.Add(reader.GetString(0));
             if (!columns.Contains("EmailVerifiedAt"))
                 await db.Database.ExecuteSqlRawAsync("ALTER TABLE Users ADD COLUMN EmailVerifiedAt TEXT");
+            using var projectCommand = connection.CreateCommand();
+            projectCommand.CommandText = "SELECT name FROM pragma_table_info('Projects')";
+            var projectColumns = new HashSet<string>();
+            await using (var reader = await projectCommand.ExecuteReaderAsync())
+                while (await reader.ReadAsync()) projectColumns.Add(reader.GetString(0));
+            if (!projectColumns.Contains("VideoUrl"))
+                await db.Database.ExecuteSqlRawAsync("ALTER TABLE Projects ADD COLUMN VideoUrl TEXT NOT NULL DEFAULT ''");
+            if (!projectColumns.Contains("ScreenshotUrl"))
+                await db.Database.ExecuteSqlRawAsync("ALTER TABLE Projects ADD COLUMN ScreenshotUrl TEXT NOT NULL DEFAULT ''");
             if (!columns.Contains("SessionVersion"))
                 await db.Database.ExecuteSqlRawAsync("ALTER TABLE Users ADD COLUMN SessionVersion INTEGER NOT NULL DEFAULT 0");
         }

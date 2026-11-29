@@ -43,7 +43,7 @@ function showGallery() {
         card.append(node('h3', project.title), node('p', project.team), node('p', project.description));
         const links = node('div');
         links.className = 'hub-actions';
-        for (const [label, value] of [['Demo', project.demoUrl], ['Repository', project.repositoryUrl]]) {
+        for (const [label, value] of [['Demo', project.demoUrl], ['Repository', project.repositoryUrl], ['Video', project.videoUrl], ['Screenshot', project.screenshotUrl]]) {
             const link = httpLink(label, value);
             if (link) links.append(link);
         }

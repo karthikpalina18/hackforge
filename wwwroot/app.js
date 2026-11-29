@@ -211,6 +211,8 @@ async function projectForm() {
                 <label>Description<textarea name="description" maxlength="2500"></textarea></label>
                 <label>Repository URL<input name="repositoryUrl" type="url" maxlength="500"></label>
                 <label>Demo URL<input name="demoUrl" type="url" maxlength="500"></label>
+                <label>Video link<input name="videoUrl" type="url" maxlength="500" placeholder="https://"></label>
+                <label>Screenshot link<input name="screenshotUrl" type="url" maxlength="500" placeholder="https://"></label>
                 <button>Save draft</button>
             </form>` : ''}
             ${teams.length ? '' : '<p>Create or join a team to submit a project.</p>'}</section>`;
@@ -247,11 +249,13 @@ async function editTeamProject(id) {
             <label>Description<textarea name="description" maxlength="2500"></textarea></label>
             <label>Repository URL<input type="url" name="repositoryUrl" maxlength="500"></label>
             <label>Demo URL<input type="url" name="demoUrl" maxlength="500"></label>
+            <label>Video link<input name="videoUrl" type="url" maxlength="500" placeholder="https://"></label>
+            <label>Screenshot link<input name="screenshotUrl" type="url" maxlength="500" placeholder="https://"></label>
             <div class="hackathon-actions"><button>Save changes</button><button type="button" class="outline" onclick="projectForm()">Cancel</button></div>
             <p role="status"></p>
         </form>`;
         const form = box.querySelector('form');
-        for (const key of ['title','description','repositoryUrl','demoUrl']) form.elements[key].value = project[key] || '';
+        for (const key of ['title','description','repositoryUrl','demoUrl','videoUrl','screenshotUrl']) form.elements[key].value = project[key] || '';
         form.elements.title.focus();
         form.addEventListener('submit', async event => {
             event.preventDefault();
