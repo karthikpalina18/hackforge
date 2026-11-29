@@ -14,5 +14,5 @@ jobs:
         with:
           node-version: '22'
       - run: dotnet build
-      - run: find wwwroot -maxdepth 1 -name '*.js' -exec node --check {} +
+      - run: for script in wwwroot/*.js; do node --check "$script" || exit $?; done
       - run: node tests/event-registration.mjs
