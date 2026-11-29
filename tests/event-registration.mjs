@@ -331,6 +331,15 @@ try {
   assert.equal((await request(approvalPath + '/pass/qr', { token: designer })).status, 200);
   assert.equal((await request(decisionPath, decision)).status, 409);
   console.log('Custom registration, private applications, approvals, and approved QR tickets passed.');
+  const closedSession = (await newLogin.json()).token;
+  const beforeClose = await readdir(mail);
+  assert.equal((await request('/account/request-closure', { method: 'POST', token: closedSession })).status, 200);
+  const closeToken = await findLink('close', beforeClose);
+  const closeRequest = { method: 'POST', payload: { token: closeToken } };
+  assert.equal((await request('/account/close', closeRequest)).status, 200);
+  assert.equal((await request('/account/close', closeRequest)).status, 400);
+  assert.equal((await request('/account/status', { token: closedSession })).status, 401);
+  console.log('Email-confirmed account closure, token replay prevention, and session revocation passed.');
 } catch (error) {
   console.error(logs.slice(-5000));
   throw error;

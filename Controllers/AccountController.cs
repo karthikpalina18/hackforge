@@ -74,6 +74,69 @@ public class AccountController(HackForgeDbContext db, AuthService auth, AccountL
         return changed == 1 ? Ok(new { message = "Password updated. Sign in with your new password." }) : InvalidLink();
     }
 
+    [Authorize, HttpPost("request-closure")]
+    public async Task<IActionResult> RequestClosure(CancellationToken cancellation)
+    {
+        var user = await CurrentUser(cancellation);
+        if (user is null) return Unauthorized();
+        if (user.Role == "Administrator" || await db.Hackathons.AnyAsync(x => x.OrganizerId == user.Id &&
+            x.IsPublished && x.EndDate > DateTime.UtcNow, cancellation))
+            return Conflict(new { message = "An administrator or active event owner needs an ownership handover before closing their account." });
+        if (user.EmailVerifiedAt is null)
+            return Conflict(new { message = "Verify your email before requesting account closure." });
+        if (!await SendLink(user, "close", "Confirm your HackForge account closure", TimeSpan.FromMinutes(30), cancellation))
+            return StatusCode(503, new { message = "Email delivery is unavailable. Try again later." });
+        return Ok(new { message = "Check your email for the account closure link." });
+    }
+
+    [HttpPost("close")]
+    public async Task<IActionResult> Close(TokenRequest input, CancellationToken cancellation)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellation);
+        var user = await TokenUser(input.Token, "close", cancellation);
+        if (user is null || user.EmailVerifiedAt is null) return InvalidLink();
+        var id = user.Id;
+        if (user.Role == "Administrator" || await db.Hackathons.AnyAsync(x => x.OrganizerId == id &&
+            x.IsPublished && x.EndDate > DateTime.UtcNow, cancellation))
+            return Conflict(new { message = "An administrator or active event owner needs an ownership handover before closing their account." });
+
+        await db.GoogleIdentities.Where(x => x.UserId == id).ExecuteDeleteAsync(cancellation);
+        await db.ProfileLinks.Where(x => x.UserId == id).ExecuteDeleteAsync(cancellation);
+        await db.UserSkills.Where(x => x.UserId == id).ExecuteDeleteAsync(cancellation);
+        await db.TeamPosts.Where(x => x.AuthorId == id).ExecuteDeleteAsync(cancellation);
+        await db.EventQuestions.Where(x => x.AuthorId == id).ExecuteDeleteAsync(cancellation);
+        await db.Registrations.Where(x => x.UserId == id).ExecuteDeleteAsync(cancellation);
+        await db.RegistrationApplications.Where(x => x.UserId == id).ExecuteDeleteAsync(cancellation);
+        await db.EventWaitlist.Where(x => x.UserId == id).ExecuteDeleteAsync(cancellation);
+        await db.TeamInvitations.Where(x => x.InvitedUserId == id || x.InvitedById == id).ExecuteDeleteAsync(cancellation);
+        await db.CheckInVolunteers.Where(x => x.UserId == id).ExecuteDeleteAsync(cancellation);
+        await db.CoOrganizers.Where(x => x.UserId == id).ExecuteDeleteAsync(cancellation);
+
+        var activeTeams = await db.Teams.Include(x => x.Members).Where(x => x.CreatedById == id &&
+            x.Hackathon!.IsPublished && x.Hackathon.EndDate > DateTime.UtcNow).ToListAsync(cancellation);
+        foreach (var team in activeTeams)
+        {
+            var successor = team.Members.Where(x => x.UserId != id)
+                .OrderBy(x => x.JoinedAt).ThenBy(x => x.Id).FirstOrDefault();
+            if (successor is null) continue;
+            team.CreatedById = successor.UserId;
+            successor.Role = "Leader";
+            db.TeamMembers.RemoveRange(team.Members.Where(x => x.UserId == id));
+        }
+
+        user.Email = Guid.NewGuid().ToString("N") + "@deleted.invalid";
+        user.FullName = "Closed account";
+        user.PasswordHash = auth.Hash(user, Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)));
+        user.SessionVersion++;
+        user.EmailVerifiedAt = null;
+        user.Bio = user.Interests = user.PreferredRole = "";
+        user.Role = "Participant";
+        user.EventAnnouncementsEnabled = false;
+        await db.SaveChangesAsync(cancellation);
+        await transaction.CommitAsync(cancellation);
+        return Ok(new { message = "Your HackForge account is closed." });
+    }
+
     private async Task<AppUser?> CurrentUser(CancellationToken cancellation) =>
         int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
             ? await db.Users.FindAsync([id], cancellation) : null;

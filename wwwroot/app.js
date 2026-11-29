@@ -478,7 +478,24 @@ async function openAccountSecurity() {
     try {
         const account = await request('/account/status');
         status.textContent = account.emailVerified ? 'Email verified.' : 'Your email is awaiting verification.';
-        if (account.emailVerified) return;
+        if (account.emailVerified) {
+            const closure = document.createElement('button');
+            closure.className = 'outline';
+            closure.textContent = 'Request account closure';
+            closure.onclick = async () => {
+                closure.disabled = true;
+                try {
+                    const result = await request('/account/request-closure', { method: 'POST' });
+                    status.textContent = result.message;
+                } catch (error) {
+                    status.textContent = error.message;
+                } finally {
+                    closure.disabled = false;
+                }
+            };
+            box.append(closure);
+            return;
+        }
         const button = document.createElement('button');
         button.textContent = 'Email me a verification link';
         button.addEventListener('click', async () => {
