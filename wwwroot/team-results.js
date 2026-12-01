@@ -30,6 +30,26 @@ function renderCertificate(member, event, team, project, endDate, teamUrl) {
     getElement('certificate').hidden = false;
 }
 
+async function renderCertificateSponsors(eventId) {
+    const [hub, prizes] = await Promise.all([
+        getEventData(eventId, '/hub').catch(() => null),
+        getEventData(eventId, '/sponsor-prizes').catch(() => [])
+    ]);
+    const configuredNames = (hub?.options?.sponsors || '').split(/\r?\n/);
+    const sponsors = new Map();
+    for (const value of [...configuredNames, ...prizes.map(prize => prize.sponsor)]) {
+        const name = value?.trim();
+        if (name && !sponsors.has(name.toLowerCase())) sponsors.set(name.toLowerCase(), name);
+    }
+    const names = getElement('certificateSponsorNames');
+    names.replaceChildren(...Array.from(sponsors.values(), name => {
+        const item = document.createElement('li');
+        item.textContent = name;
+        return item;
+    }));
+    getElement('certificateSponsors').hidden = !names.children.length;
+}
+
 function renderTeam(event, team, project, result, rank, teamUrl) {
     document.title = `${team.name} · Results | HackForge`;
     getElement('eventName').textContent = event.title;
@@ -107,6 +127,7 @@ async function showResults() {
                 return;
             }
             renderCertificate(member, event, team, project, endDate, teamUrl);
+            await renderCertificateSponsors(eventId);
         } else {
             renderTeam(event, team, project, result, rank, teamUrl);
         }
