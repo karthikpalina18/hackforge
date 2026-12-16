@@ -46,6 +46,21 @@ Keep connection strings, signing keys, OAuth credentials, and mail credentials i
 | `wwwroot/` | HTML, CSS, and JavaScript for the main site, staff workspace, and certificates. |
 | `tests/` | Smoke test that starts the application against an isolated database. |
 
+## Find the code by feature
+
+Several database entities used to share `Models/Entities.cs`. In Visual Studio, expand **HackForge → Models** to find individual files such as `AppUser.cs`, `Team.cs`, `Project.cs`, and `Score.cs`. `HackathonEntity.cs` contains the event model used by the API and EF Core. The separate `Hackathon.cs` defines a type in the older `HackForge.Api.Models` namespace.
+
+| File in Services | Where it fits |
+| --- | --- |
+| `AuthService.cs` | Hashes and checks passwords and issues JWTs. |
+| `AccountLinks.cs` | Creates and validates time-limited account links. |
+| `GoogleAuth.cs` and `GitHubAuth.cs` | Configure the social sign-in providers. |
+| `PassMail.cs` and `GmailTicketSender.cs` | Build entry tickets and deliver email. |
+| `RubricScore.cs` | Converts rubric scores into weighted percentages. |
+| `OperationsMiddleware.cs` | Records audited requests. |
+
+Other workflows live in the controllers. Start with `ParticipationController.cs` for the path from registration to check-in, `StaffController.cs` for scorecards, and `PlatformController.cs` for public listings and the leaderboard.
+
 ## How the parts work together
 
 ```mermaid

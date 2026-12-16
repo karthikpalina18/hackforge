@@ -1,32 +1,35 @@
 using HackForge.Models;
 using Microsoft.EntityFrameworkCore;
-namespace HackForge.Data;
 
+namespace HackForge.Data;
 public class HackForgeDbContext(DbContextOptions<HackForgeDbContext> options) : DbContext(options)
 {
-    public DbSet<AppUser> Users => Set<AppUser>(); public DbSet<Skill> Skills => Set<Skill>(); public DbSet<UserSkill> UserSkills => Set<UserSkill>(); public DbSet<Hackathon> Hackathons => Set<Hackathon>(); public DbSet<Team> Teams => Set<Team>(); public DbSet<TeamMember> TeamMembers => Set<TeamMember>(); public DbSet<TeamInvitation> TeamInvitations => Set<TeamInvitation>(); public DbSet<ProjectIdea> ProjectIdeas => Set<ProjectIdea>(); public DbSet<Project> Projects => Set<Project>(); public DbSet<Judge> Judges => Set<Judge>(); public DbSet<Criteria> Criteria => Set<Criteria>(); public DbSet<Judging> Judgings => Set<Judging>(); public DbSet<Score> Scores => Set<Score>(); public DbSet<Announcement> Announcements => Set<Announcement>();
+    public DbSet<AppUser> Users => Set<AppUser>();
+    public DbSet<Skill> Skills => Set<Skill>();
+    public DbSet<UserSkill> UserSkills => Set<UserSkill>();
+    public DbSet<Hackathon> Hackathons => Set<Hackathon>();
+    public DbSet<Team> Teams => Set<Team>();
+    public DbSet<TeamMember> TeamMembers => Set<TeamMember>();
+    public DbSet<TeamInvitation> TeamInvitations => Set<TeamInvitation>();
+    public DbSet<ProjectIdea> ProjectIdeas => Set<ProjectIdea>();
+    public DbSet<Project> Projects => Set<Project>();
+    public DbSet<Judge> Judges => Set<Judge>();
+    public DbSet<Criteria> Criteria => Set<Criteria>();
+    public DbSet<Judging> Judgings => Set<Judging>();
+    public DbSet<Score> Scores => Set<Score>();
+    public DbSet<Announcement> Announcements => Set<Announcement>();
     public DbSet<Registration> Registrations => Set<Registration>();
-
     public DbSet<CheckInVolunteer> CheckInVolunteers => Set<CheckInVolunteer>();
-
     public DbSet<GoogleIdentity> GoogleIdentities => Set<GoogleIdentity>();
-
     public DbSet<EventOptions> EventOptions => Set<EventOptions>();
     public DbSet<EventWaitlistEntry> EventWaitlist => Set<EventWaitlistEntry>();
-
     public DbSet<ProfileLinks> ProfileLinks => Set<ProfileLinks>();
-
     public DbSet<TeamPost> TeamPosts => Set<TeamPost>();
-
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
-
     public DbSet<CoOrganizer> CoOrganizers => Set<CoOrganizer>();
-
     public DbSet<SponsorPrize> SponsorPrizes => Set<SponsorPrize>();
-
     public DbSet<RegistrationPolicy> RegistrationPolicies => Set<RegistrationPolicy>();
     public DbSet<RegistrationApplication> RegistrationApplications => Set<RegistrationApplication>();
-
     public DbSet<EventQuestion> EventQuestions => Set<EventQuestion>();
 
     protected override void OnModelCreating(ModelBuilder b)
@@ -66,9 +69,10 @@ public class HackForgeDbContext(DbContextOptions<HackForgeDbContext> options) : 
         b.Entity<Registration>().HasKey(x => new { x.HackathonId, x.UserId });
         b.Entity<Registration>().HasIndex(x => x.Code).IsUnique();
         b.Entity<Registration>().HasOne(x => x.User).WithMany().OnDelete(DeleteBehavior.Restrict);
-
-        b.Entity<AppUser>().HasIndex(x => x.Email).IsUnique(); b.Entity<Skill>().HasIndex(x => x.Name).IsUnique();
-        b.Entity<UserSkill>().HasIndex(x => new { x.UserId, x.SkillId }).IsUnique(); b.Entity<TeamMember>().HasIndex(x => new { x.TeamId, x.UserId }).IsUnique();
+        b.Entity<AppUser>().HasIndex(x => x.Email).IsUnique();
+        b.Entity<Skill>().HasIndex(x => x.Name).IsUnique();
+        b.Entity<UserSkill>().HasIndex(x => new { x.UserId, x.SkillId }).IsUnique();
+        b.Entity<TeamMember>().HasIndex(x => new { x.TeamId, x.UserId }).IsUnique();
         b.Entity<UserSkill>().HasOne(x => x.User).WithMany(x => x.UserSkills).HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<UserSkill>().HasOne(x => x.Skill).WithMany().HasForeignKey(x => x.SkillId).OnDelete(DeleteBehavior.Restrict);
         b.Entity<TeamMember>().HasOne(x => x.Team).WithMany(x => x.Members).HasForeignKey(x => x.TeamId).OnDelete(DeleteBehavior.Cascade);
@@ -76,7 +80,8 @@ public class HackForgeDbContext(DbContextOptions<HackForgeDbContext> options) : 
         b.Entity<Team>().HasOne(x => x.CreatedBy).WithMany().HasForeignKey(x => x.CreatedById).OnDelete(DeleteBehavior.Restrict);
         b.Entity<TeamInvitation>().HasOne(x => x.Team).WithMany().HasForeignKey(x => x.TeamId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<TeamInvitation>().HasOne(x => x.InvitedUser).WithMany().HasForeignKey(x => x.InvitedUserId).OnDelete(DeleteBehavior.Restrict);
-        b.Entity<Project>().HasIndex(x => x.TeamId).IsUnique(); b.Entity<Score>().HasIndex(x => new { x.JudgingId, x.CriteriaId }).IsUnique();
+        b.Entity<Project>().HasIndex(x => x.TeamId).IsUnique();
+        b.Entity<Score>().HasIndex(x => new { x.JudgingId, x.CriteriaId }).IsUnique();
         b.Entity<Criteria>().Property(x => x.Weight).HasPrecision(18, 4);
         b.Entity<Score>().Property(x => x.Value).HasPrecision(18, 4);
     }
