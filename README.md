@@ -4,6 +4,36 @@ HackForge is a web application for running hackathons from event setup through r
 
 [Live application](https://hackforge-production-941d1819.up.railway.app/) · [GitHub repository](https://github.com/karthikpalina18/hackforge)
 
+## How HackForge works
+
+**At startup**, `Program.cs` registers the controllers and services, connects Entity Framework Core to the database, and starts serving the website.
+
+**During a request**, the browser calls an API endpoint. The controller receives the request first. It checks permissions and event rules, calls a service if it needs one, and reads or writes data through `HackForgeDbContext`. The response goes back to the browser.
+
+```mermaid
+flowchart LR
+    B["Website in the browser"] -->|"HTTP request"| C["Controller"]
+    C -->|"Reusable work"| S["Service"]
+    C -->|"Read or save a model"| E["HackForgeDbContext"]
+    E <-->|"SQL queries and rows"| D["SQL Server"]
+    C -->|"HTTP response"| B
+```
+
+| Part | What it does | Example |
+| --- | --- | --- |
+| Controller | Handles an API request and decides what response to send. | `ParticipationController` checks registration deadlines and capacity. |
+| Service | Performs a reusable task. A controller calls it when needed. | `PassMail` builds and sends the QR ticket email. |
+| Model | Defines the fields and relationships for a piece of data. | `Registration` holds the event ID, user ID, pass code, and check-in time. |
+| Database context | Uses Entity Framework Core to query and save those models. | `HackForgeDbContext` maps registrations to a database table. |
+
+### Example: Register for a hackathon
+
+1. The browser sends `POST /api/hackathons/{id}/register`.
+2. `ParticipationController` checks the signed-in user and the event rules. An event can require approval or put applicants on a waitlist.
+3. When the rules allow immediate registration, the controller saves a `Registration` and its pass code through `HackForgeDbContext`.
+4. `PassMail` attempts to deliver the QR ticket email. The API sends the registration result back so the browser can show the pass or the current application status.
+
+
 ## Run in Visual Studio
 
 1. Open `HackForge.slnx` in a version of Visual Studio with the ASP.NET and web development workload and the .NET 10 SDK.
@@ -60,21 +90,6 @@ Several database entities used to share `Models/Entities.cs`. In Visual Studio, 
 | `OperationsMiddleware.cs` | Records audited requests. |
 
 Other workflows live in the controllers. Start with `ParticipationController.cs` for the path from registration to check-in, `StaffController.cs` for scorecards, and `PlatformController.cs` for public listings and the leaderboard.
-
-## How the parts work together
-
-```mermaid
-flowchart LR
-    Browser["Browser and wwwroot"] -->|"HTTP request"| API["ASP.NET Core controller"]
-    API -->|"Reusable logic"| Services["Services"]
-    API -->|"Query or save entities"| EF["HackForgeDbContext"]
-    EF <-->|"Read and write rows"| DB["SQL Server or local SQLite"]
-    API -->|"JSON result"| Browser
-```
-
-When the browser opens a page, ASP.NET Core serves it from `wwwroot`. JavaScript calls an API route when the user takes an action. Authentication identifies the account, and the controller checks the relevant role or event permissions. The controller then uses services or `HackForgeDbContext` to do the work. EF Core maps the C# models to database tables. The browser uses the API response to update the screen.
-
-For example, `POST /api/hackathons/{id}/check-in` receives a pass code. The API checks the staff member's access to the event, finds the registration, and records the first check-in time. The staff screen shows the result and updates the attendance count.
 
 ## Main database relationships
 
