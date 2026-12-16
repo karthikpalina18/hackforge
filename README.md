@@ -1,18 +1,108 @@
 # HackForge
 
-HackForge is an ASP.NET Core and SQL Server application for running hackathons. It includes public event pages, participant profiles, teams, project submissions, weighted judging, QR passes and check-in, and team results and certificates.
+HackForge is a web application for running hackathons from event setup through registration, team formation, judging, and certificates. Participants use the main website. Organizers, judges, and check-in volunteers use the staff workspace.
 
-## Local development
+[Live application](https://hackforge-production-941d1819.up.railway.app/) · [GitHub repository](https://github.com/karthikpalina18/hackforge)
 
-Install the .NET 10 SDK and Node.js 22, then run:
+## Run in Visual Studio
 
-```sh
-dotnet build
+1. Open `HackForge.slnx` in a version of Visual Studio with the ASP.NET and web development workload and the .NET 10 SDK.
+2. Set `HackForge` as the startup project.
+3. Configure the local settings below through **Manage User Secrets** on the project or run the commands from the solution directory in PowerShell.
+4. Select the HTTPS launch profile and press **F5**. The project also includes an HTTP profile. Use the URL shown in Visual Studio or the application output.
+
+### Local demo with SQLite
+
+The demo uses a local database and seeds sample accounts and events. Ticket mail goes to a pickup folder on disk.
+
+```powershell
+$project = './HackForge.csproj'
+$demoPassword = [guid]::NewGuid().ToString('N')
+$jwtKey = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
+dotnet user-secrets set 'Demo:Enabled' 'true' --project $project
+dotnet user-secrets set 'Demo:Password' $demoPassword --project $project
+dotnet user-secrets set 'Jwt:Key' $jwtKey --project $project
+```
+
+Run with `ASPNETCORE_ENVIRONMENT=Development`. On a fresh demo database, the seeded accounts use the value of `Demo:Password`. Examples include `organizer@hackforge.test`, `participant@hackforge.test`, and `judge@hackforge.test`. An existing demo database retains its existing accounts and passwords. Use `Demo:Database` to select a fresh database file when you want a new demo dataset.
+
+### SQL Server mode
+
+Set `Demo:Enabled` to `false` and configure `ConnectionStrings:DefaultConnection` with the SQL Server instance and database you intend to use. Set `Jwt:Key` to a private signing key. In this mode, the app runs Entity Framework Core migrations at startup. The configured database account needs permission to apply those migrations.
+
+Keep connection strings, signing keys, OAuth credentials, and mail credentials in User Secrets for development or in environment variables for deployment. Environment variable names use double underscores, for example `ConnectionStrings__DefaultConnection` and `Jwt__Key`. Provider settings are under `Google`, `GitHub`, and `Mail`. OAuth credentials and registered callback URLs are required for Google and GitHub sign-in. The callback paths are `/signin-google` and `/signin-github`.
+
+## Project structure
+
+| Path | Responsibility |
+| --- | --- |
+| `HackForge.slnx` | Visual Studio solution. |
+| `HackForge.csproj` | .NET target and NuGet dependencies. |
+| `Program.cs` | Sets up database access, authentication, middleware, static files, and API routing. |
+| `Controllers/` | API endpoints for accounts, events, registration, teams, staff, and results. |
+| `Models/` | C# entities such as users, events, registrations, team memberships, projects, and scores. |
+| `Data/` | `HackForgeDbContext`, relationships and indexes, EF Core migrations, and demo seed data. |
+| `Services/` | Reusable logic for authentication, mail, account links, scoring, and auditing. |
+| `wwwroot/` | HTML, CSS, and JavaScript for the main site, staff workspace, and certificates. |
+| `tests/` | Smoke test that starts the application against an isolated database. |
+
+## How the parts work together
+
+```mermaid
+flowchart LR
+    Browser["Browser and wwwroot"] -->|"HTTP request"| API["ASP.NET Core controller"]
+    API -->|"Reusable logic"| Services["Services"]
+    API -->|"Query or save entities"| EF["HackForgeDbContext"]
+    EF <-->|"Read and write rows"| DB["SQL Server or local SQLite"]
+    API -->|"JSON result"| Browser
+```
+
+When the browser opens a page, ASP.NET Core serves it from `wwwroot`. JavaScript calls an API route when the user takes an action. Authentication identifies the account, and the controller checks the relevant role or event permissions. The controller then uses services or `HackForgeDbContext` to do the work. EF Core maps the C# models to database tables. The browser uses the API response to update the screen.
+
+For example, `POST /api/hackathons/{id}/check-in` receives a pass code. The API checks the staff member's access to the event, finds the registration, and records the first check-in time. The staff screen shows the result and updates the attendance count.
+
+## Main database relationships
+
+| Records | How they connect |
+| --- | --- |
+| Users and skills | `UserSkills` links user accounts to skills. |
+| Hackathons and users | `Registrations` links an attendee to an event and stores the pass code and check-in time. The event and user together identify one registration. |
+| Registration applications and waitlist | Event settings can require approval or limit capacity. Applications and waitlist entries track those states before confirmation. |
+| Teams and projects | A team belongs to a hackathon. `TeamMembers` links users to a team, and a team can have one project. |
+| Judges and scores | `Judges` assigns accounts to events. `Judgings` records evaluations of projects. `Scores` stores one mark per criterion for an evaluation. |
+| Staff permissions and audit entries | Event assignments determine who can perform staff actions. Audit entries record successful signed-in changes. |
+
+## Main workflows and API routes
+
+| Workflow | Route or entry point |
+| --- | --- |
+| Sign in with email and password | `POST /api/auth/login` |
+| Discover events | `GET /api/hackathons` |
+| Read event details | `GET /api/hackathons/{id}/hub` |
+| Register or apply | `POST /api/hackathons/{id}/register` |
+| View personal passes | `GET /api/registrations/me` |
+| Retrieve a QR pass | `GET /api/hackathons/{id}/pass/qr` |
+| Check in a pass | `POST /api/hackathons/{id}/check-in` |
+| Discover teams and projects | `GET /api/hackathons/{id}/teams` and `GET /api/hackathons/{id}/projects` |
+| Save a judge scorecard | `PUT /api/staff/judge/events/{eventId}/scorecards/{teamId}` |
+| View rankings | `GET /api/hackathons/{id}/leaderboard` |
+| View or print a certificate | Open **Team QR & certificates** from eligible results after the event ends. |
+
+Organizers can configure event information, custom registration questions, approvals, capacity, volunteers, and judging rubrics in the staff workspace. Participants can form teams, submit projects, and use private team discussion. The leaderboard normalizes rubric scores and averages eligible judges' evaluations. Administrators can manage account roles and view the audit log. The event page also supports announcements, Q&A, and sponsor prizes. Certificates show configured sponsor names.
+
+## Build and test
+
+From the solution directory:
+
+```powershell
+dotnet build .\HackForge.slnx
 node tests/event-registration.mjs
 ```
 
-The smoke test starts an isolated SQLite demo, generates temporary credentials, and captures ticket email locally. It covers event settings, organizer access, a full event's waitlist, QR ticket generation, and attendance export.
+The test requires Node.js and starts its own local app process. It checks access control, registration and approval, QR tickets, team flows, judging, and account lifecycle behavior. Test emails are captured locally.
 
-## Production configuration
+## Deployment and project scope
 
-Run from the included Dockerfile with SQL Server. Set the connection string and JWT signing key through the hosting provider's environment variables. The app applies Entity Framework migrations on startup. Configure Gmail or SMTP transport for ticket delivery and use a separate Google OAuth client for participant sign-in. Keep all production credentials in the hosting provider's secret store.
+The live app runs as a container on Railway backed by SQL Server. The repository has a GitHub Actions workflow for the build and smoke test. `/health/live` reports application availability and `/health/ready` checks database connectivity.
+
+The live Seven-Team Showcase used simulated scores and test check-ins. It recorded seven teams, seven ranked submissions, and fourteen check-ins. Mentor booking, external integrations, and uptime alerting remain future work.
